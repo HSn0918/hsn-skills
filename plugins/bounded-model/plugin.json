@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "bounded-model",
+  "version": "0.1.0",
+  "description": "Java DDD 的设计、实现、审查与开发流程技能。",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Bounded Model",
+        "shortDescription": "Java DDD 的设计、实现、审查与开发流程技能。",
+        "category": "Developer Tools"
+      }
+    }
+  }
+}

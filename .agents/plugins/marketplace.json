@@ -1,0 +1,20 @@
+{
+  "name": "hsn-skills",
+  "interface": {
+    "displayName": "HSN Skills"
+  },
+  "plugins": [
+    {
+      "name": "bounded-model",
+      "source": {
+        "source": "local",
+        "path": "./plugins/bounded-model"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
