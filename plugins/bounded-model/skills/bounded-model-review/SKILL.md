@@ -2,20 +2,22 @@
 name: bounded-model-review
 description: >-
   审查 Java DDD 设计、PR 或工作区改动，定位聚合、读写边界、依赖方向、事务与幂等问题，
-  并用 Python 检查 Java record、领域技术依赖和应用层越界依赖。
+  用 JDK AST 与 Maven POM 检查依赖方向，按需追踪跨文件调用并生成离线交互图。
 ---
 
 # Bounded Model 审查
 
 1. 确认审查范围，沿受影响的 HTTP、Kafka、gRPC 或调度入口追踪应用用例、领域行为、读写端口和存储。涉及 RPC 时核对 API、Server、Client 的依赖方向，检查应用和领域契约是否泄漏协议类型。只读审查保留工作区原样。
-2. 对范围内的 Java 源文件运行 [Java DDD 检查器](scripts/check_java_ddd.py)。从目标项目传入明确的文件路径，已有偏差结合 diff 和本次迁移范围确认归属。
+2. 只审设计时略过扫描。审查代码时先读[规则、配置和退出码](references/checks.md)。需要 Python 3.9+ 和能解析项目语法的 JDK 17+。若 PATH 中没有 `bounded-model`，从当前 Skill 目录直接运行[检查器](scripts/bounded-model)。替换服务根目录，按范围选用 `--changed`、`--staged` 或 `--full`。
 
    ```bash
-   python3 /path/to/bounded-model-review/scripts/check_java_ddd.py path/to/Changed.java
+   scripts/bounded-model check --root /path/to/service --changed
+   scripts/bounded-model check --root /path/to/service --full --deep --maven-classpath --graph review.html
    ```
 
-   检查器报告 `file:line: rule: detail`。退出码 `0` 表示所检规则通过，`1` 表示有违规，`2` 表示参数或读取失败。领域源码默认通过包名中的 `domain` 段识别。采用其他命名时可指定一个或多个 `--domain-package` 包名前缀。
-3. 检查器覆盖普通 Java 源码中的 `record` 声明，领域代码对所列框架及同上下文外层包的引用，以及应用代码对适配器和 RPC 协议的引用。核对 POM、传递依赖、生成边界和存量映射时读取项目构建文件。
+3. 追踪调用时启用 `--deep`，按项目选用 Maven 离线依赖或显式 `--classpath`。需要交互图时加 `--graph [file.html]`，只读审查将报告写到工作区外。单独检查文件仍可用 `python3 -B scripts/check_java_ddd.py /path/to/Changed.java /path/to/pom.xml`。
+4. 核对扫描文件数、基线命中和 `partial`。工具缺失、解析失败或覆盖不全时说明缺口，继续人工检查。默认 ERROR 阻断，WARNING 和 REVIEW 结合 diff、包归属、注入和实际调用核实。核对传递依赖、生成边界、框架代理与存量映射。静态结果不能证明事务、幂等和领域规则正确。
+
 ## 逐项自检
 
 | 检查面 | 核对项 |

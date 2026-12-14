@@ -1,0 +1,3 @@
+interface:
+  display_name: "Bounded Model 现状分析"
+  short_description: "只读追踪已有业务入口和模块依赖，核对数据所有权与事务边界"

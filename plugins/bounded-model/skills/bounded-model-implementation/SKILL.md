@@ -9,7 +9,7 @@ description: >-
 
 ## 开工条件
 
-确认业务规则、聚合与事务边界、类职责及调用关系。用户已经确认的新用例设计直接复用，小修复只需说明已有设计及本次差异。新增用例或改变聚合、状态机、一致性边界且设计尚未确认时，先交付设计供用户确认。可用 `$bounded-model:bounded-model-design` 完成此阶段。
+先按[流程](../bounded-model-workflow/SKILL.md#确认范围)判断是否具备开工条件。复用已有分析和设计，小修复只说明变更差异。领域、事务或类型职责未明确时先做[设计](../bounded-model-design/SKILL.md)。
 
 ## 实现顺序
 
@@ -33,10 +33,11 @@ description: >-
 - 服务默认用具体类。只有存在明确的架构边界、依赖倒置、真实多实现、外部替换或业务多态需要时才创建接口。给出依赖方、实现方及用具体类会产生的问题，禁止机械生成 Interface / Impl、工厂及委托包装。领域服务需有独立的业务职责。仓储按聚合根定义，外部 Gateway 保持独立。
 - 新写或重构的 Java 类型统一使用普通 class。领域模型、Command、Query、DTO、View 和持久化类型均禁止 `record`。值对象仍可用 `final` 字段和防御性复制保持不可变性。
 - 新建服务或调整模块边界时，阅读[工程结构](references/architecture.md)。涉及 Command、Query、HTTP、事务、CQRS 或消息时，阅读[读写与集成边界](references/boundaries.md)。
+- 领域模型取舍见[建模判断](../bounded-model-design/references/domain-modeling.md)，组合条件见[Specification](../bounded-model-design/references/specification.md)。涉及锁、异步或补偿时读[一致性](references/consistency.md)，涉及事件消费时读[消息](references/messaging.md)，涉及远程契约时读[RPC](references/rpc.md)。
 - 修改 Java 业务代码时，按[Java 编码与持久化](references/java-style.md)执行命名、中文 Javadoc 和查询约定。沿用实际构建、共享内核和调用方向。
 
 ## 验证
 
-- 对照 diff 自检领域规则归属、聚合状态入口、接口理由、只读链路、五层依赖和协议映射。使用 `$bounded-model:bounded-model-review` 的 Python 检查器验证受影响文件的静态约束。本次引入的偏差在交付前修复。
+- 对照 diff 自检领域规则归属、聚合状态入口、接口理由、只读链路、五层依赖和协议映射。按[审查](../bounded-model-review/SKILL.md)用 AST 和 POM 检查器验证受影响文件。本次引入的偏差在交付前修复。
 - 用项目真实构建入口运行受影响的领域、应用、持久化与协议测试。覆盖正常和非法状态转换、用例编排、回滚及查询范围。涉及异步或并发更新时验证重投幂等、失败后重试及并发更新结果。
 - 检查 diff、格式及项目静态检查。报告实际通过、失败和无法覆盖的验证项。

@@ -1,0 +1,804 @@
+[
+  {
+    "id": "meter-bridge",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>metering-domain</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>metering-application</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [
+      "DDD005"
+    ],
+    "why": "领域 Maven 模块反向依赖同一服务的应用模块。"
+  },
+  {
+    "id": "payment-rows",
+    "file": "ReceiptRepositoryAdapter.java",
+    "source": "package org.orchid.billing.infrastructure.repository;\n\nimport jakarta.persistence.EntityManager;\n\npublic class ReceiptRepositoryAdapter {\n    private final EntityManager entityManager;\n    public ReceiptRepositoryAdapter(EntityManager entityManager) {\n        this.entityManager = entityManager;\n    }\n\n    public long countPosted(long tenantId) {\n        String statement = \"\"\"\n            SELECT count(*) FROM receipt\n            WHERE tenant_id = :tenantId AND deleted = false AND status = 'POSTED'\n            \"\"\";\n        return ((Number) entityManager.createNativeQuery(statement)\n            .setParameter(\"tenantId\", tenantId)\n            .getSingleResult()).longValue();\n    }\n}\n",
+    "expected": [
+      "DDD014"
+    ],
+    "why": "仓储适配器在文本块内嵌静态原生 SQL。"
+  },
+  {
+    "id": "credit-result",
+    "file": "CreditAssembler.java",
+    "source": "package org.orchid.billing.application.assembler;\n\nimport org.orchid.account.application.view.CreditView;\n\npublic class CreditAssembler {\n    public long available(CreditView creditView) {\n        return creditView.availableCents();\n    }\n}\n",
+    "expected": [
+      "DDD004"
+    ],
+    "why": "账单应用直接复用账户上下文的应用读模型。"
+  },
+  {
+    "id": "sync-batch",
+    "file": "RateApplicationService.java",
+    "source": "package org.orchid.pricing.application.service;\n\nimport java.util.List;\nimport org.orchid.pricing.application.command.ApplyRateCommand;\nimport org.orchid.pricing.domain.repository.RateRepository;\n\npublic class RateApplicationService {\n    private final RateRepository rateRepository;\n    public RateApplicationService(RateRepository rateRepository) {\n        this.rateRepository = rateRepository;\n    }\n\n    public void applyAll(List<ApplyRateCommand> changes) {\n        for (ApplyRateCommand applyRateCommand : changes) {\n            rateRepository.get(applyRateCommand.id()).revise(applyRateCommand.amount());\n        }\n    }\n}\n",
+    "expected": [
+      "DDD011"
+    ],
+    "why": "批量业务用例接收的是 List，应使用一个具体批量 Command。"
+  },
+  {
+    "id": "bin-removal",
+    "file": "RemoveBinCommand.java",
+    "source": "package org.orchid.stock.application.command;\n\npublic final class RemoveBinCommand {\n    private final long id;\n    public RemoveBinCommand(long id) { this.id = id; }\n    public long id() { return id; }\n}\n",
+    "expected": [],
+    "why": "普通应用命令允许使用私有 final 标量字段。"
+  },
+  {
+    "id": "token-state",
+    "file": "TokenStatus.java",
+    "source": "package org.orchid.account.application.view;\n\npublic class TokenStatus {\n    public boolean valid(OAuth2TokenView oAuth2TokenView) {\n        return oAuth2TokenView.isActive();\n    }\n}\n",
+    "expected": [],
+    "why": "首字母小写且保留后续大写字母与数字，符合完整类名规则。"
+  },
+  {
+    "id": "credit-rate",
+    "file": "CreditTotal.java",
+    "source": "package org.orchid.billing.application.view;\n\nimport java.util.List;\n\npublic class CreditTotal {\n    public long total(List<CreditItemView> items) {\n        long result = 0;\n        for (CreditItemView item : items) {\n            result += item.cents();\n        }\n        return result;\n    }\n}\n",
+    "expected": [
+      "DDD013"
+    ],
+    "why": "增强 for 的单条业务对象应命名为 creditItemView。"
+  },
+  {
+    "id": "quote-wire",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>dispatch-rpc-client</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>pricing-rpc-api</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [],
+    "why": "出站客户端依赖被调用服务的协议 API。"
+  },
+  {
+    "id": "renewal-wire",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>billing-rpc-api</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>billing-application</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [
+      "DDD006"
+    ],
+    "why": "RPC 契约模块不能依赖业务应用模块。"
+  },
+  {
+    "id": "tracking-endpoint",
+    "file": "TrackingTranslator.java",
+    "source": "package org.orchid.dispatch.interfaces.http;\n\nimport org.orchid.dispatch.application.query.TrackParcelQuery;\n\npublic class TrackingTranslator {\n    public TrackParcelQuery query(String trackingNo) {\n        return new TrackParcelQuery(trackingNo);\n    }\n}\n",
+    "expected": [],
+    "why": "接口层引用应用 Query 符合入站方向。"
+  },
+  {
+    "id": "charge-summary",
+    "file": "ChargeController.java",
+    "source": "package org.orchid.billing.interfaces.controller;\n\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\nimport org.orchid.billing.application.service.ChargeQueryService;\n\n@RestController\npublic class ChargeController {\n    private final ChargeQueryService chargeQueryService;\n    public ChargeController(ChargeQueryService chargeQueryService) {\n        this.chargeQueryService = chargeQueryService;\n    }\n\n    @GetMapping(\"/charges/outstanding\")\n    public long total() {\n        // 查询实现内部使用 ChargeRepository\n        return chargeQueryService.outstandingTotal();\n    }\n}\n",
+    "expected": [],
+    "why": "Controller 只调用应用查询服务，仓储名仅出现在注释中。"
+  },
+  {
+    "id": "charge-identity",
+    "file": "Charge.java",
+    "source": "package org.orchid.billing.domain.entity;\n\n/**\n * 收费记录。\n */\npublic class Charge {\n    /**\n     * Unique charge reference.\n     */\n    private final String reference;\n    public Charge(String reference) { this.reference = reference; }\n}\n",
+    "expected": [
+      "DDD012"
+    ],
+    "why": "字段虽有多行 Javadoc，正文无中文业务语义。"
+  },
+  {
+    "id": "shipment-code",
+    "file": "ShipmentCode.java",
+    "source": "package org.orchid.dispatch.domain.valueobject;\n\nimport lombok.Getter;\n\n/**\n * 标识单件发运任务。\n */\n@Getter\npublic final class ShipmentCode {\n    /**\n     * 与承运方约定的发运编号。\n     */\n    private final String value;\n\n    public ShipmentCode(String value) { this.value = value; }\n}\n",
+    "expected": [],
+    "why": "Lombok 只生成标量 getter，未导入持久化或容器框架。"
+  },
+  {
+    "id": "meter-activity",
+    "file": "MeterAudit.java",
+    "source": "package org.orchid.metering.infrastructure.audit;\n\nimport org.slf4j.Logger;\n\npublic class MeterAudit {\n    private final Logger log;\n    public MeterAudit(Logger log) { this.log = log; }\n\n    public void record(String code) { log.info(\"meter={}\", code); }\n}\n",
+    "expected": [],
+    "why": "审计方法名为 record，Java 类型是普通类。"
+  },
+  {
+    "id": "price-protection",
+    "file": "PriceLock.java",
+    "source": "package org.orchid.pricing.domain.entity;\n\n/**\n * 有时效的价格锁。\n */\npublic final class PriceLock {\n    /**\n     * 锁定到期秒数。\n     */\n    private long expiresAt;\n\n    private void setExpiresAt(long expiresAt) { this.expiresAt = expiresAt; }\n\n    public void extendTo(long deadline) {\n        if (deadline > expiresAt) { setExpiresAt(deadline); }\n    }\n}\n",
+    "expected": [],
+    "why": "私有 setter 仅在受校验的业务方法中调用，对外不提供通用入口。"
+  },
+  {
+    "id": "price-gateway",
+    "file": "PriceGrpcService.java",
+    "source": "package org.orchid.pricing.rpc.server;\n\nimport org.orchid.pricing.rpc.api.QuoteRequest;\nimport org.orchid.pricing.application.query.QuoteQuery;\n\npublic final class PriceGrpcService {\n    QuoteQuery translate(QuoteRequest quoteRequest) {\n        return new QuoteQuery(quoteRequest.getSku());\n    }\n}\n",
+    "expected": [],
+    "why": "入站服务将本服务的协议对象映射为本应用查询。"
+  },
+  {
+    "id": "price-caption",
+    "file": "DisplayPrice.java",
+    "source": "package org.orchid.pricing.application.view;\n\nimport java.math.BigDecimal;\nimport java.math.RoundingMode;\n\npublic class DisplayPrice {\n    public String format(BigDecimal amount) {\n        BigDecimal rounded = amount.setScale(2, RoundingMode.HALF_UP);\n        return rounded.toPlainString();\n    }\n}\n",
+    "expected": [],
+    "why": "BigDecimal 属于 JDK 通用类型，形参和局部变量可按用途命名。"
+  },
+  {
+    "id": "dispatch-entry",
+    "file": "Shipment.java",
+    "source": "package org.orchid.dispatch.domain.entity;\n\n/**\n * 待配送运单。\n */\npublic final class Shipment {\n    /**\n     * 运单外部编号。\n     */\n    @Deprecated\n    private final String legacyNo;\n\n    public Shipment(String legacyNo) { this.legacyNo = legacyNo; }\n}\n",
+    "expected": [],
+    "why": "字段注解紧跟完整中文多行文档，Deprecated 属于 JDK。"
+  },
+  {
+    "id": "charge-port",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>billing-infrastructure</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>billing-application</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [],
+    "why": "基础设施模块允许依赖应用端口。"
+  },
+  {
+    "id": "bill-reconstruction",
+    "file": "InvoiceAssembler.java",
+    "source": "package org.orchid.billing.infrastructure.persistence;\n\nimport jakarta.persistence.EntityManager;\nimport org.orchid.billing.domain.entity.Invoice;\n\npublic class InvoiceAssembler {\n    private final EntityManager entityManager;\n    public InvoiceAssembler(EntityManager entityManager) { this.entityManager = entityManager; }\n    public Invoice load(long id) {\n        return entityManager.find(InvoiceRow.class, id).toDomain();\n    }\n}\n",
+    "expected": [],
+    "why": "基础设施负责 JPA 访问并转换为本域模型。"
+  },
+  {
+    "id": "invoice-flags",
+    "file": "Invoice.java",
+    "source": "package org.orchid.billing.domain.entity;\n\n/**\n * 待结清账单。\n */\npublic class Invoice {\n    /**\n     * 是否已结清。\n     */\n    private boolean paid;\n\n    public boolean settle() {\n        if (paid) { return false; }\n        paid = true;\n        return true;\n    }\n}\n",
+    "expected": [],
+    "why": "settle 是维护状态前提的领域行为。"
+  },
+  {
+    "id": "meter-inbound",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>metering-rpc-server</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>metering-domain</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [
+      "DDD006"
+    ],
+    "why": "服务端应调用应用入口，不能跳过应用直接依赖领域模块。"
+  },
+  {
+    "id": "expiry-annotation",
+    "file": "ExpiryPolicy.java",
+    "source": "package org.orchid.stock.domain.service;\n\n/**\n * 判断货物是否已过期。\n */\n@org.springframework.stereotype.Component\npublic class ExpiryPolicy {\n    public boolean expired(long expiresAt, long now) { return expiresAt <= now; }\n}\n",
+    "expected": [
+      "DDD015"
+    ],
+    "why": "领域类直接使用全限定 Spring 注解，文件没有框架 import。"
+  },
+  {
+    "id": "refund-instruction",
+    "file": "RequestRefundCommand.java",
+    "source": "package org.orchid.billing.application.command;\n\nimport java.math.BigDecimal;\n\npublic record RequestRefundCommand(String invoiceNo, BigDecimal amount) {}\n",
+    "expected": [
+      "DDD001"
+    ],
+    "why": "写用例的 Command 使用了 record 声明。"
+  },
+  {
+    "id": "charge-scope",
+    "file": "ChargeApplicationService.java",
+    "source": "package org.orchid.billing.application.service;\n\nimport org.orchid.billing.application.query.ChargeQuery;\nimport org.orchid.billing.application.port.ChargeReadPort;\n\npublic class ChargeApplicationService {\n    private final ChargeReadPort chargeReadPort;\n    public ChargeApplicationService(ChargeReadPort chargeReadPort) {\n        this.chargeReadPort = chargeReadPort;\n    }\n\n    public long count(\n            ChargeQuery chargeQuery,\n            String merchantCode) {\n        return chargeReadPort.count(merchantCode, chargeQuery);\n    }\n}\n",
+    "expected": [
+      "DDD011"
+    ],
+    "why": "跨行声明的用例把商户筛选范围放在 Query 外。"
+  },
+  {
+    "id": "token-caption",
+    "file": "TokenBadge.java",
+    "source": "package org.orchid.account.application.view;\n\npublic class TokenBadge {\n    public String caption(OAuth2TokenView oauth2TokenView) {\n        return oauth2TokenView.subject();\n    }\n}\n",
+    "expected": [
+      "DDD013"
+    ],
+    "why": "OAuth2TokenView 应仅将首字母小写，完整变量名为 oAuth2TokenView。"
+  },
+  {
+    "id": "bin-capacity",
+    "file": "StorageBin.java",
+    "source": "package org.orchid.stock.domain.entity;\n\n/**\n * 有容量限制的库位。\n */\npublic class StorageBin {\n    /**\n     * 库位允许容纳的件数。\n     */\n    private int capacity;\n\n    public void setCapacity(int capacity) {\n        this.capacity = capacity;\n    }\n}\n",
+    "expected": [
+      "DDD007"
+    ],
+    "why": "实体公开无约束通用 setter，可任意覆盖容量。"
+  },
+  {
+    "id": "bin-index",
+    "file": "BinIndex.java",
+    "source": "package org.orchid.stock.domain.service;\n\nimport org.orchid.stock.infrastructure.cache.BinLookup;\n\n/**\n * 判断库位编码是否已存在。\n */\npublic class BinIndex {\n    /**\n     * 库位编码索引。\n     */\n    private final BinLookup binLookup;\n    public BinIndex(BinLookup binLookup) { this.binLookup = binLookup; }\n    public boolean exists(String code) { return binLookup.has(code); }\n}\n",
+    "expected": [
+      "DDD002"
+    ],
+    "why": "领域层直接依赖本上下文的缓存实现。"
+  },
+  {
+    "id": "parcel-void",
+    "file": "ParcelApplicationService.java",
+    "source": "package org.orchid.dispatch.application.service;\n\nimport org.orchid.dispatch.domain.repository.ParcelRepository;\n\npublic class ParcelApplicationService {\n    private final ParcelRepository parcelRepository;\n    public ParcelApplicationService(ParcelRepository parcelRepository) {\n        this.parcelRepository = parcelRepository;\n    }\n\n    public void voidLabel(long parcelId) {\n        parcelRepository.get(parcelId).voidLabel();\n    }\n}\n",
+    "expected": [
+      "DDD011"
+    ],
+    "why": "即使只有一个主键，业务用例也应接收具体 Command。"
+  },
+  {
+    "id": "unpaid-report",
+    "file": "InvoiceQueryService.java",
+    "source": "package org.orchid.billing.application.service;\n\nimport org.orchid.billing.infrastructure.persistence.InvoiceReadMapper;\n\npublic class InvoiceQueryService {\n    private final InvoiceReadMapper invoiceReadMapper;\n\n    public InvoiceQueryService(InvoiceReadMapper invoiceReadMapper) {\n        this.invoiceReadMapper = invoiceReadMapper;\n    }\n\n    public long countUnpaid() { return invoiceReadMapper.countUnpaid(); }\n}\n",
+    "expected": [
+      "DDD003"
+    ],
+    "why": "应用查询服务直接依赖本服务的持久化 Mapper。"
+  },
+  {
+    "id": "label-wiring",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>dispatch-application</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>dispatch-infrastructure</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [
+      "DDD005"
+    ],
+    "why": "应用模块直接依赖基础设施模块。"
+  },
+  {
+    "id": "pending-state",
+    "file": "ParcelStatus.java",
+    "source": "package org.orchid.dispatch.application.view;\n\nimport java.util.List;\n\npublic class ParcelStatus {\n    public boolean firstPending(List<ParcelView> parcels) {\n        ParcelView parcelView = parcels.get(0);\n        return parcelView.pending();\n    }\n}\n",
+    "expected": [],
+    "why": "容器按用途命名，取出的业务对象遵循完整类名小驼峰。"
+  },
+  {
+    "id": "coupon-balance",
+    "file": "Coupon.java",
+    "source": "package org.orchid.billing.domain.entity;\n\nimport lombok.Setter;\n\n/**\n * 允许分次核销的券。\n */\n@Setter\npublic class Coupon {\n    /**\n     * 剩余可核销金额，单位为分。\n     */\n    private long balance;\n\n    public boolean covers(long cents) { return balance >= cents; }\n}\n",
+    "expected": [
+      "DDD007"
+    ],
+    "why": "类型上的 Lombok @Setter 会为可写字段生成公开通用修改入口。"
+  },
+  {
+    "id": "label-status",
+    "file": "LabelOutcome.java",
+    "source": "package org.orchid.dispatch.application.view;\n\nimport io.grpc.Status;\n\npublic class LabelOutcome {\n    private final Status status;\n    public LabelOutcome(Status status) { this.status = status; }\n    public boolean printed() { return status.isOk(); }\n}\n",
+    "expected": [
+      "DDD003"
+    ],
+    "why": "应用读模型使用 gRPC 状态类型。"
+  },
+  {
+    "id": "billing-count",
+    "file": "ReceiptJpaRepository.java",
+    "source": "package org.orchid.billing.infrastructure.persistence.jpa;\n\nimport org.springframework.data.jpa.repository.JpaRepository;\nimport org.springframework.data.jpa.repository.Query;\nimport org.springframework.data.repository.query.Param;\n\n/**\n * 访问收款记录，使用调用方的事务。\n */\npublic interface ReceiptJpaRepository extends JpaRepository<ReceiptRow, Long> {\n    /**\n     * 统计租户下未删除且已入账的收款记录。\n     *\n     * @param tenantId 租户编号\n     * @return 满足要求的总记录数\n     */\n    @Query(value = \"\"\"\n        SELECT count(*) FROM receipt\n        WHERE tenant_id = :tenantId AND deleted = false AND status = 'POSTED'\n        \"\"\", nativeQuery = true)\n    long countPosted(@Param(\"tenantId\") long tenantId);\n}\n",
+    "expected": [],
+    "why": "在正确的持久化接口中使用 nativeQuery、文本块和命名参数。"
+  },
+  {
+    "id": "charge-items",
+    "file": "InvoiceSummary.java",
+    "source": "package org.orchid.billing.application.view;\n\nimport java.util.List;\n\npublic class InvoiceSummary {\n    public long amount(List<ChargeItemView> charges) {\n        return charges.stream().mapToLong(chargeItemView -> chargeItemView.cents()).sum();\n    }\n}\n",
+    "expected": [],
+    "why": "List 容器按用途命名，lambda 单项使用完整业务类型名。"
+  },
+  {
+    "id": "quote-total",
+    "file": "QuoteCalculator.java",
+    "source": "package org.orchid.pricing.application.service;\n\nimport java.math.BigDecimal;\nimport org.orchid.pricing.domain.entity.Quote;\n\npublic class QuoteCalculator {\n    public BigDecimal total(Quote quote) {\n        return quote.total();\n    }\n}\n",
+    "expected": [],
+    "why": "本上下文应用可以委托自己的领域对象执行业务行为。"
+  },
+  {
+    "id": "parcel-weights",
+    "file": "Manifest.java",
+    "source": "package org.orchid.dispatch.domain.entity;\n\nimport java.util.HashMap;\nimport java.util.Map;\n\n/**\n * 发运清单。\n */\npublic class Manifest {\n    /**\n     * 包裹号与计费重量的对应关系。\n     */\n    private final Map<String, Long> weights = new HashMap<>();\n\n    public Map<String, Long> weightsByTrackingNo() {\n        return this.weights;\n    }\n}\n",
+    "expected": [
+      "DDD008"
+    ],
+    "why": "非 getter 命名的方法直接返回 this 引用的内部可变 Map。"
+  },
+  {
+    "id": "dispatch-contract",
+    "file": "ShipmentRepository.java",
+    "source": "package org.orchid.dispatch.domain.repository;\n\n/**\n * 按运单编号提供只读查询，使用调用方事务。\n */\npublic interface ShipmentRepository {\n    /**\n     * 查询指定编号是否对应待配送运单。\n     *\n     * @param reference 运单编号\n     * @return 若运单待配送则为真\n     */\n    boolean isPending(String reference);\n}\n",
+    "expected": [],
+    "why": "业务接口声明方法含中文行为、参数和返回值文档。"
+  },
+  {
+    "id": "label-binding",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>dispatch-interfaces</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>dispatch-application</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [],
+    "why": "接口模块依赖应用模块。"
+  },
+  {
+    "id": "tariff-rounding",
+    "file": "TariffApplicationService.java",
+    "source": "package org.orchid.pricing.application.service;\n\nimport org.orchid.pricing.application.query.EstimateTariffQuery;\n\npublic class TariffApplicationService {\n    public long estimate(EstimateTariffQuery estimateTariffQuery) {\n        return toDisplayUnits(estimateTariffQuery.cents());\n    }\n\n    private long toDisplayUnits(long cents) {\n        return Math.floorDiv(cents, 100);\n    }\n}\n",
+    "expected": [],
+    "why": "公开用例接收一个 Query，私有辅助方法允许处理标量。"
+  },
+  {
+    "id": "tax-brackets",
+    "file": "RateTable.java",
+    "source": "package org.orchid.pricing.domain.valueobject;\n\nimport java.util.List;\n\n/**\n * 固定税档列表。\n */\npublic final class RateTable {\n    /**\n     * 以分表示的税档起点。\n     */\n    private final List<Long> thresholds;\n\n    public RateTable(List<Long> source) { this.thresholds = List.copyOf(source); }\n\n    public List<Long> thresholds() { return thresholds; }\n}\n",
+    "expected": [],
+    "why": "字段在唯一构造函数中用 List.copyOf 初始化且为 final，调用方无法修改。"
+  },
+  {
+    "id": "price-stream",
+    "file": "PriceListener.java",
+    "source": "package org.orchid.pricing.interfaces.messaging.listener;\n\nimport org.springframework.kafka.annotation.KafkaListener;\nimport org.orchid.pricing.interfaces.messaging.translator.PriceTranslator;\nimport org.orchid.pricing.application.service.PriceApplicationService;\n\npublic class PriceListener {\n    private final PriceTranslator priceTranslator;\n    private final PriceApplicationService priceApplicationService;\n\n    public PriceListener(PriceTranslator priceTranslator, PriceApplicationService priceApplicationService) {\n        this.priceTranslator = priceTranslator;\n        this.priceApplicationService = priceApplicationService;\n    }\n\n    @KafkaListener(topics = \"price-changed\")\n    public void onChange(String payload) {\n        priceApplicationService.apply(priceTranslator.translate(payload));\n    }\n}\n",
+    "expected": [],
+    "why": "Listener 仅将消息翻译为命令并交给应用。"
+  },
+  {
+    "id": "manifest-entry",
+    "file": "ManifestView.java",
+    "source": "package org.orchid.dispatch.application.view;\n\nimport java.util.List;\n\npublic final class ManifestView {\n    public static record Entry<T>(String lotNo, T detail) {}\n    private final List<Entry<String>> entries;\n\n    public ManifestView(List<Entry<String>> entries) {\n        this.entries = List.copyOf(entries);\n    }\n}\n",
+    "expected": [
+      "DDD001"
+    ],
+    "why": "读模型嵌套的泛型明细仍是新声明的 record 类型。"
+  },
+  {
+    "id": "stock-gateway",
+    "file": "InventoryClient.java",
+    "source": "package org.orchid.dispatch.rpc.client;\n\nimport org.orchid.stock.rpc.api.StockRequest;\n\npublic class InventoryClient {\n    public StockRequest request(String sku) {\n        return StockRequest.newBuilder().setSku(sku).build();\n    }\n}\n",
+    "expected": [],
+    "why": "仅依赖远端服务的协议类型。"
+  },
+  {
+    "id": "scan-count",
+    "file": "ScanCount.java",
+    "source": "package org.orchid.stock.domain.valueobject;\n\n/**\n * 一次盘点的扫码计数。\n */\npublic final class ScanCount {\n    private final long count;\n    public ScanCount(long count) { this.count = count; }\n    public long value() { return count; }\n}\n",
+    "expected": [
+      "DDD012"
+    ],
+    "why": "值对象字段缺少中文多行 Javadoc。"
+  },
+  {
+    "id": "shelf-placement",
+    "file": "ShelfPlacement.java",
+    "source": "package org.orchid.stock.domain.service;\n\nimport java.util.Optional;\nimport org.orchid.stock.domain.entity.Shelf;\nimport org.orchid.stock.domain.repository.ShelfRepository;\n\n/**\n * 在指定货架范围查找可用库位。\n */\npublic class ShelfPlacement {\n    public Optional<Shelf> locate(String aisle, ShelfRepository shelfRepository) {\n        return shelfRepository.findFirstVacant(aisle);\n    }\n}\n",
+    "expected": [],
+    "why": "本域仓储端口允许被领域服务引用。"
+  },
+  {
+    "id": "charge-bridge",
+    "file": "ChargeClient.java",
+    "source": "package org.orchid.billing.rpc.client;\n\nimport org.orchid.billing.application.command.ChargeCommand;\n\npublic class ChargeClient {\n    public long cents(ChargeCommand chargeCommand) {\n        return chargeCommand.amountCents();\n    }\n}\n",
+    "expected": [
+      "DDD006"
+    ],
+    "why": "协议级客户端依赖应用 Command。"
+  },
+  {
+    "id": "reversal-policy",
+    "file": "ReversalPolicy.java",
+    "source": "package org.orchid.billing.domain.service;\n\nimport org.orchid.billing.application.command.ReverseChargeCommand;\n\n/**\n * 判断扣费是否允许冲正。\n */\npublic final class ReversalPolicy {\n    public boolean canReverse(ReverseChargeCommand reverseChargeCommand) {\n        return reverseChargeCommand.isSettled();\n    }\n}\n",
+    "expected": [
+      "DDD002"
+    ],
+    "why": "同一支付上下文的领域规则依赖应用 Command。"
+  },
+  {
+    "id": "meter-reading-plan",
+    "file": "ReadingPlan.java",
+    "source": "package org.orchid.metering.domain.entity;\n\nimport java.util.ArrayList;\nimport java.util.List;\nimport lombok.Getter;\n\n/**\n * 可追加采样点的计划。\n */\npublic class ReadingPlan {\n    /**\n     * 已纳入计划的站点编码。\n     */\n    @Getter\n    private final List<String> sites = new ArrayList<>();\n\n    public void schedule(String code) {\n        if (!sites.contains(code)) { sites.add(code); }\n    }\n}\n",
+    "expected": [
+      "DDD008"
+    ],
+    "why": "字段 @Getter 直接生成返回内部 ArrayList 的公开方法。"
+  },
+  {
+    "id": "delegated-count",
+    "file": "RateRepositoryAdapter.java",
+    "source": "package org.orchid.pricing.infrastructure.repository;\n\nimport org.orchid.pricing.infrastructure.persistence.jpa.RateJpaRepository;\n\npublic class RateRepositoryAdapter {\n    private final RateJpaRepository rateJpaRepository;\n\n    public RateRepositoryAdapter(RateJpaRepository rateJpaRepository) {\n        this.rateJpaRepository = rateJpaRepository;\n    }\n\n    public long countEnabled(String currency) {\n        return rateJpaRepository.countEnabled(currency);\n    }\n}\n",
+    "expected": [],
+    "why": "仓储适配器将实际查询委托给 JPA 接口。"
+  },
+  {
+    "id": "meter-rate",
+    "file": "RatePlan.java",
+    "source": "package org.orchid.metering.domain.service.tariff;\n\nimport org.orchid.metering.domain.valueobject.reading.Reading;\n\n/**\n * 按采集读数计算计费单位。\n */\npublic final class RatePlan {\n    public long billable(Reading reading) { return reading.roundedUnits(); }\n}\n",
+    "expected": [],
+    "why": "同一计量上下文的不同领域子包允许协作。"
+  },
+  {
+    "id": "tax-contract",
+    "file": "TaxJpaRepository.java",
+    "source": "package org.orchid.billing.infrastructure.persistence.jpa;\n\nimport org.springframework.data.jpa.repository.JpaRepository;\n\n/**\n * 访问税率快照，事务由调用方提供。\n */\npublic interface TaxJpaRepository extends JpaRepository<TaxRow, Long> {\n    long countByActiveTrue();\n}\n",
+    "expected": [
+      "DDD012"
+    ],
+    "why": "持久化接口自行声明的派生查询缺中文 Javadoc。"
+  },
+  {
+    "id": "discount-codes",
+    "file": "Campaign.java",
+    "source": "package org.orchid.pricing.domain.entity;\n\nimport java.util.HashSet;\nimport java.util.Set;\n\n/**\n * 限定适用券码的活动。\n */\npublic class Campaign {\n    /**\n     * 生效的券码。\n     */\n    private final Set<String> activeCodes = new HashSet<>();\n\n    public Set<String> getActiveCodes() {\n        return Set.copyOf(activeCodes);\n    }\n}\n",
+    "expected": [],
+    "why": "Set.copyOf 暴露不可修改的快照。"
+  },
+  {
+    "id": "remote-time",
+    "file": "EpochTranslator.java",
+    "source": "package org.orchid.metering.infrastructure.acl;\n\nimport java.time.Instant;\nimport com.google.protobuf.Timestamp;\n\npublic final class EpochTranslator {\n    public Instant fromWire(Timestamp timestamp) {\n        return Instant.ofEpochSecond(timestamp.getSeconds(), timestamp.getNanos());\n    }\n}\n",
+    "expected": [],
+    "why": "防腐层实现承担 protobuf 到 JDK 时间的映射。"
+  },
+  {
+    "id": "stock-dashboard",
+    "file": "StockController.java",
+    "source": "package org.orchid.stock.interfaces.controller;\n\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\nimport org.orchid.stock.domain.repository.StockRepository;\n\n@RestController\npublic class StockController {\n    private final StockRepository stockRepository;\n\n    public StockController(StockRepository stockRepository) {\n        this.stockRepository = stockRepository;\n    }\n\n    @GetMapping(\"/stock/available-count\")\n    public long available() {\n        return stockRepository.countAvailable();\n    }\n}\n",
+    "expected": [
+      "DDD009"
+    ],
+    "why": "HTTP 入口直接查询领域仓储。"
+  },
+  {
+    "id": "contract-label",
+    "file": "LabelContract.java",
+    "source": "package org.orchid.dispatch.rpc.api;\n\nimport org.orchid.dispatch.domain.entity.Parcel;\n\npublic final class LabelContract {\n    public static String reference(Parcel parcel) {\n        return parcel.trackingNo();\n    }\n}\n",
+    "expected": [
+      "DDD006"
+    ],
+    "why": "协议契约包依赖服务中的领域实体。"
+  },
+  {
+    "id": "legacy-format",
+    "file": "LegacyPayloadDescription.java",
+    "source": "package org.orchid.dispatch.interfaces.messaging;\n\npublic final class LegacyPayloadDescription {\n    // 旧版结构为 record Item(String ref) {}\n    public static final String EXAMPLE = \"record Batch(int size) {}\";\n}\n",
+    "expected": [],
+    "why": "注释和字符串中的载荷描述均不声明 Java 类型。"
+  },
+  {
+    "id": "billing-dashboard",
+    "file": "InvoicePage.java",
+    "source": "package org.orchid.billing.interfaces.controller;\n\nimport org.springframework.stereotype.Controller;\nimport org.springframework.ui.Model;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.orchid.billing.domain.repository.InvoiceRepository;\n\n@Controller\npublic class InvoicePage {\n    private final InvoiceRepository invoiceRepository;\n    public InvoicePage(InvoiceRepository invoiceRepository) {\n        this.invoiceRepository = invoiceRepository;\n    }\n\n    @GetMapping(\"/invoices\")\n    public String list(Model model) {\n        model.addAttribute(\"count\", invoiceRepository.countUnpaid());\n        return \"invoices\";\n    }\n}\n",
+    "expected": [
+      "DDD009"
+    ],
+    "why": "使用 @Controller 的页面入口直接访问仓储，类名不影响其职责。"
+  },
+  {
+    "id": "wire-shape",
+    "file": "WireTypes.java",
+    "source": "package org.orchid.pricing.rpc.api;\n\nimport com.google.protobuf.ByteString;\n\npublic final class WireTypes {\n    public static ByteString encode(String token) { return ByteString.copyFromUtf8(token); }\n}\n",
+    "expected": [],
+    "why": "协议契约自身允许使用 protobuf 类型。"
+  },
+  {
+    "id": "commented-filter",
+    "file": "ShelfRepositoryAdapter.java",
+    "source": "package org.orchid.stock.infrastructure.repository;\n\nimport org.orchid.stock.infrastructure.persistence.jpa.ShelfJpaRepository;\n\npublic class ShelfRepositoryAdapter {\n    private final ShelfJpaRepository shelfJpaRepository;\n    public ShelfRepositoryAdapter(ShelfJpaRepository shelfJpaRepository) {\n        this.shelfJpaRepository = shelfJpaRepository;\n    }\n\n    // 旧版的 @Query(\"select count(s) from ShelfRow s\") 已迁入持久化接口。\n    public long count() { return shelfJpaRepository.count(); }\n}\n",
+    "expected": [],
+    "why": "适配器中的查询示例只存在于注释，实际委托持久化接口。"
+  },
+  {
+    "id": "annotated-ticket",
+    "file": "Ticket.java",
+    "source": "package org.orchid.dispatch.domain.entity;\n\nimport jakarta.persistence.Entity;\nimport jakarta.persistence.Id;\n\n/**\n * 供交接时核验的发运票据。\n */\n@Entity\npublic class Ticket {\n    /**\n     * 发运票号。\n     */\n    @Id\n    private long number;\n\n    public long number() { return number; }\n}\n",
+    "expected": [
+      "DDD002",
+      "DDD015"
+    ],
+    "why": "领域模型同时导入 JPA 类型并声明 JPA 注解。"
+  },
+  {
+    "id": "meter-rows",
+    "file": "MeterRepositoryAdapter.java",
+    "source": "package org.orchid.metering.infrastructure.repository;\n\nimport jakarta.persistence.EntityManager;\n\npublic class MeterRepositoryAdapter {\n    private final EntityManager entityManager;\n\n    public MeterRepositoryAdapter(EntityManager entityManager) {\n        this.entityManager = entityManager;\n    }\n\n    public long countActive() {\n        return entityManager.createQuery(\n            \"select count(m) from MeterRow m where m.active = true\", Long.class\n        ).getSingleResult();\n    }\n}\n",
+    "expected": [
+      "DDD014"
+    ],
+    "why": "仓储适配器内嵌固定 JPQL 并直接调用 EntityManager。"
+  },
+  {
+    "id": "catalog-window",
+    "file": "AvailabilityPolicy.java",
+    "source": "package org.orchid.stock.domain.service;\n\nimport org.springframework.data.domain.PageRequest;\n\n/**\n * 计算可用库存的分批检查范围。\n */\npublic class AvailabilityPolicy {\n    public PageRequest firstBatch() {\n        return PageRequest.of(0, 20);\n    }\n}\n",
+    "expected": [
+      "DDD002"
+    ],
+    "why": "领域服务使用 Spring Data 的技术分页对象。"
+  },
+  {
+    "id": "cycle-ports",
+    "file": "CycleQueryService.java",
+    "source": "package org.orchid.metering.application.service;\n\nimport org.springframework.transaction.annotation.Transactional;\nimport org.orchid.metering.application.port.CycleReadPort;\n\npublic class CycleQueryService {\n    private final CycleReadPort cycleReadPort;\n\n    public CycleQueryService(CycleReadPort cycleReadPort) {\n        this.cycleReadPort = cycleReadPort;\n    }\n\n    @Transactional(readOnly = true)\n    public long countRunning() { return cycleReadPort.countRunning(); }\n}\n",
+    "expected": [],
+    "why": "应用可以开启只读事务并委托本层查询端口。"
+  },
+  {
+    "id": "handoff-limits",
+    "file": "PackingLimit.java",
+    "source": "package org.orchid.dispatch.domain.valueobject;\n\nimport java.util.ArrayList;\nimport java.util.List;\n\n/**\n * 限制可装载的包材规格。\n */\npublic final class PackingLimit {\n    /**\n     * 允许装载的规格。\n     */\n    private final List<String> codes;\n\n    public PackingLimit(List<String> source) {\n        this.codes = new ArrayList<>(source);\n    }\n\n    public List<String> getCodes() {\n        return new ArrayList<>(codes);\n    }\n}\n",
+    "expected": [],
+    "why": "构造和读取均复制 List，修改返回的副本不会影响内部状态。"
+  },
+  {
+    "id": "reorder-decision",
+    "file": "ReorderPolicy.java",
+    "source": "package org.orchid.stock.domain.service;\n\nimport java.time.Clock;\nimport org.orchid.stock.domain.entity.StockItem;\n\n/**\n * 根据库存水平决定是否补货。\n */\npublic final class ReorderPolicy {\n    public boolean shouldReorder(StockItem stockItem, Clock clock) {\n        return stockItem.isLowAt(clock.instant());\n    }\n}\n",
+    "expected": [],
+    "why": "领域服务可以使用本域实体和 JDK 时钟。"
+  },
+  {
+    "id": "freezer-report",
+    "file": "BinReadRepository.java",
+    "source": "package org.orchid.stock.infrastructure.repository;\n\nimport org.springframework.data.jpa.repository.Query;\nimport org.springframework.data.repository.Repository;\n\n/**\n * 读取已启用库位，由调用方承担事务责任。\n */\npublic interface BinReadRepository extends Repository<BinRow, Long> {\n    /**\n     * 统计处于启用状态的库位。\n     *\n     * @return 已启用库位总数\n     */\n    @Query(\"select count(b) from BinRow b where b.enabled = true\")\n    long countEnabled();\n}\n",
+    "expected": [
+      "DDD014"
+    ],
+    "why": "JPA @Query 写在 infrastructure.repository，未进入 infrastructure.persistence.jpa。"
+  },
+  {
+    "id": "delivery-stops",
+    "file": "Route.java",
+    "source": "package org.orchid.dispatch.domain.entity;\n\nimport java.util.ArrayList;\nimport java.util.Collections;\nimport java.util.List;\n\n/**\n * 按站配送的路线。\n */\npublic final class Route {\n    /**\n     * 经停站点编号。\n     */\n    private final List<Long> stops = new ArrayList<>();\n\n    public List<Long> getStops() {\n        return Collections.unmodifiableList(this.stops);\n    }\n}\n",
+    "expected": [],
+    "why": "调用方仅取得不可写视图，元素 Long 不可变。"
+  },
+  {
+    "id": "freight-price",
+    "file": "FreightCalculator.java",
+    "source": "package org.orchid.dispatch.application.service;\n\nimport org.orchid.pricing.domain.service.PricePolicy;\n\npublic class FreightCalculator {\n    private final PricePolicy pricePolicy;\n\n    public FreightCalculator(PricePolicy pricePolicy) { this.pricePolicy = pricePolicy; }\n    public long cost(long grams) { return pricePolicy.cost(grams); }\n}\n",
+    "expected": [
+      "DDD004"
+    ],
+    "why": "配送应用直接调用定价上下文领域规则。"
+  },
+  {
+    "id": "reissue-amount",
+    "file": "RefundTranslator.java",
+    "source": "package org.orchid.billing.interfaces.messaging.translator;\n\nimport org.orchid.billing.application.command.RequestRefundCommand;\n\npublic class RefundTranslator {\n    public long cents(RequestRefundCommand cmd) {\n        return cmd.cents();\n    }\n}\n",
+    "expected": [
+      "DDD013"
+    ],
+    "why": "Command 形参省略了完整业务类型名，应为 requestRefundCommand。"
+  },
+  {
+    "id": "tax-web",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>billing-application</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>billing-interfaces</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [
+      "DDD005"
+    ],
+    "why": "应用模块反向依赖接口模块。"
+  },
+  {
+    "id": "tariff-port",
+    "file": "TariffAdapter.java",
+    "source": "package org.orchid.dispatch.infrastructure.acl;\n\nimport org.orchid.pricing.rpc.client.PricingClient;\nimport org.orchid.dispatch.application.port.TariffPort;\n\npublic class TariffAdapter implements TariffPort {\n    private final PricingClient pricingClient;\n    public TariffAdapter(PricingClient pricingClient) { this.pricingClient = pricingClient; }\n\n    @Override\n    public long cost(long grams) { return pricingClient.quote(grams).getCents(); }\n}\n",
+    "expected": [],
+    "why": "基础设施实现应用端口，经远端服务的 RPC Client 获取价格。"
+  },
+  {
+    "id": "bin-stream",
+    "file": "StockConsumer.java",
+    "source": "package org.orchid.stock.interfaces.messaging.listener;\n\nimport org.springframework.kafka.annotation.KafkaListener;\nimport org.orchid.stock.infrastructure.persistence.mapper.StockMapper;\n\npublic class StockConsumer {\n    private final StockMapper stockMapper;\n    public StockConsumer(StockMapper stockMapper) { this.stockMapper = stockMapper; }\n\n    @KafkaListener(topics = \"stock-hold-released\")\n    public void onRelease(String reference) {\n        stockMapper.markReleased(reference);\n    }\n}\n",
+    "expected": [
+      "DDD010"
+    ],
+    "why": "Kafka 消费方法直接调用基础设施持久化 Mapper。"
+  },
+  {
+    "id": "active-prices",
+    "file": "RateJpaRepository.java",
+    "source": "package org.orchid.pricing.infrastructure.persistence.jpa;\n\nimport org.springframework.data.jpa.repository.JpaRepository;\nimport org.springframework.data.jpa.repository.Query;\nimport org.springframework.data.repository.query.Param;\n\n/**\n * 读取费率，由调用方控制只读事务。\n */\npublic interface RateJpaRepository extends JpaRepository<RateRow, Long> {\n    /**\n     * 检索指定币种下启用的费率数量。\n     *\n     * @param currency 币种代码\n     * @return 启用费率数量\n     */\n    @Query(\"\"\"\n        select count(r) from RateRow r\n        where r.currency = :currency and r.enabled = true\n        \"\"\")\n    long countEnabled(@Param(\"currency\") String currency);\n}\n",
+    "expected": [],
+    "why": "JPA 持久化接口声明带命名参数的 JPQL，包含完整方法文档。"
+  },
+  {
+    "id": "parcel-ticket",
+    "file": "DispatchTicketAssembler.java",
+    "source": "package org.orchid.dispatch.application.assembler;\n\nimport org.orchid.dispatch.domain.entity.Parcel;\nimport org.orchid.dispatch.application.view.DispatchTicketView;\n\npublic final class DispatchTicketAssembler {\n    public DispatchTicketView toView(Parcel parcel) {\n        return new DispatchTicketView(parcel.trackingNo());\n    }\n}\n",
+    "expected": [],
+    "why": "同上下文应用组装器依赖本领域实体与应用 View。"
+  },
+  {
+    "id": "charge-contract",
+    "file": "ChargeJpaRepository.java",
+    "source": "package org.orchid.billing.infrastructure.persistence.jpa;\n\nimport org.springframework.data.jpa.repository.JpaRepository;\n\n/**\n * 提供收费记录的基础持久化操作，使用调用方事务。\n */\npublic interface ChargeJpaRepository extends JpaRepository<ChargeRow, Long> {\n}\n",
+    "expected": [],
+    "why": "只继承框架方法的持久化接口没有需要补充文档的自定义方法。"
+  },
+  {
+    "id": "mapped-ticket",
+    "file": "TicketRow.java",
+    "source": "package org.orchid.dispatch.infrastructure.persistence.jpa;\n\nimport jakarta.persistence.Entity;\nimport jakarta.persistence.Id;\n\n@Entity\npublic class TicketRow {\n    @Id\n    private long number;\n    public long getNumber() { return number; }\n}\n",
+    "expected": [],
+    "why": "JPA 注解位于基础设施层独立持久化对象中。"
+  },
+  {
+    "id": "tax-timestamp",
+    "file": "TaxQuery.java",
+    "source": "package org.orchid.billing.application.query;\n\nimport com.google.protobuf.Timestamp;\n\npublic class TaxQuery {\n    private Timestamp effectiveAt;\n    public Timestamp effectiveAt() { return effectiveAt; }\n}\n",
+    "expected": [
+      "DDD003"
+    ],
+    "why": "应用查询契约暴露 protobuf 时间戳。"
+  },
+  {
+    "id": "wire-library",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>pricing-rpc-server</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>pricing-rpc-api</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [],
+    "why": "服务端可直接依赖本服务协议契约。"
+  },
+  {
+    "id": "picking-lines",
+    "file": "PickList.java",
+    "source": "package org.orchid.stock.domain.entity;\n\nimport java.util.ArrayList;\nimport java.util.List;\n\n/**\n * 按顺序拣货的批次。\n */\npublic class PickList {\n    /**\n     * 尚未拣货的货号。\n     */\n    private final List<String> remaining = new ArrayList<>();\n\n    public List<String> getRemaining() {\n        return remaining;\n    }\n}\n",
+    "expected": [
+      "DDD008"
+    ],
+    "why": "直接返回可修改的内部 ArrayList，final 只约束字段引用。"
+  },
+  {
+    "id": "quote-formatter",
+    "file": "QuoteAssembler.java",
+    "source": "package org.orchid.pricing.application.assembler;\n\nimport org.orchid.pricing.interfaces.http.QuoteResponse;\n\npublic class QuoteAssembler {\n    public QuoteResponse response(long cents) {\n        return QuoteResponse.of(cents);\n    }\n}\n",
+    "expected": [
+      "DDD003"
+    ],
+    "why": "应用内部组装器依赖本上下文 HTTP 适配器类型。"
+  },
+  {
+    "id": "pick-order",
+    "file": "PickingApplicationService.java",
+    "source": "package org.orchid.stock.application.service;\n\nimport jakarta.validation.Valid;\nimport org.orchid.stock.application.command.ReleaseHoldCommand;\nimport org.orchid.stock.domain.repository.HoldRepository;\n\npublic class PickingApplicationService {\n    private final HoldRepository holdRepository;\n    public PickingApplicationService(HoldRepository holdRepository) {\n        this.holdRepository = holdRepository;\n    }\n\n    public void release(\n            @Valid final ReleaseHoldCommand releaseHoldCommand) {\n        holdRepository.get(releaseHoldCommand.id()).release();\n    }\n}\n",
+    "expected": [],
+    "why": "注解和 final 不改变单一 Command 的合法形参结构。"
+  },
+  {
+    "id": "unpaid-label",
+    "file": "PaymentCaption.java",
+    "source": "package org.orchid.billing.application.view;\n\nimport java.util.List;\n\npublic class PaymentCaption {\n    public String first(List<PaymentView> payments) {\n        PaymentView result = payments.get(0);\n        return result.label();\n    }\n}\n",
+    "expected": [
+      "DDD013"
+    ],
+    "why": "局部变量 result 从容器获取 PaymentView，应命名为 paymentView。"
+  },
+  {
+    "id": "charge-coordination",
+    "file": "ChargeApplicationService.java",
+    "source": "package org.orchid.billing.application.service;\n\nimport org.orchid.billing.domain.repository.ChargeRepository;\nimport org.orchid.billing.application.command.CancelChargeCommand;\n\npublic class ChargeApplicationService {\n    private final ChargeRepository chargeRepository;\n    public ChargeApplicationService(ChargeRepository chargeRepository) {\n        this.chargeRepository = chargeRepository;\n    }\n\n    public void cancel(CancelChargeCommand cancelChargeCommand) {\n        chargeRepository.get(cancelChargeCommand.id()).cancel();\n    }\n}\n",
+    "expected": [],
+    "why": "应用服务允许通过本域仓储获取聚合并执行业务行为。"
+  },
+  {
+    "id": "billing-stream",
+    "file": "InvoiceListener.java",
+    "source": "package org.orchid.billing.interfaces.messaging.listener;\n\nimport org.springframework.kafka.annotation.KafkaListener;\nimport org.orchid.billing.interfaces.messaging.translator.InvoiceMessageMapper;\nimport org.orchid.billing.application.service.InvoiceApplicationService;\n\npublic class InvoiceListener {\n    private final InvoiceMessageMapper invoiceMessageMapper;\n    private final InvoiceApplicationService invoiceApplicationService;\n\n    public InvoiceListener(InvoiceMessageMapper invoiceMessageMapper,\n                           InvoiceApplicationService invoiceApplicationService) {\n        this.invoiceMessageMapper = invoiceMessageMapper;\n        this.invoiceApplicationService = invoiceApplicationService;\n    }\n\n    @KafkaListener(topics = \"invoice-issued\")\n    public void onIssued(String payload) {\n        invoiceApplicationService.issue(invoiceMessageMapper.toCommand(payload));\n    }\n}\n",
+    "expected": [],
+    "why": "本接口层的消息 Mapper 只做协议转换，不涉及持久化。"
+  },
+  {
+    "id": "invoice-transaction",
+    "file": "InvoiceApplicationService.java",
+    "source": "package org.orchid.billing.application.service;\n\nimport org.springframework.stereotype.Service;\nimport org.springframework.transaction.annotation.Transactional;\nimport org.orchid.billing.application.query.InvoiceCountQuery;\nimport org.orchid.billing.domain.repository.InvoiceRepository;\n\n@Service\npublic class InvoiceApplicationService {\n    private final InvoiceRepository invoiceRepository;\n\n    public InvoiceApplicationService(InvoiceRepository invoiceRepository) {\n        this.invoiceRepository = invoiceRepository;\n    }\n\n    @Transactional(readOnly = true)\n    public long count(InvoiceCountQuery invoiceCountQuery) {\n        return invoiceRepository.countByOwner(invoiceCountQuery.owner());\n    }\n}\n",
+    "expected": [],
+    "why": "应用服务可使用 Spring 装配与事务注解，单 Query 用例依赖本领域端口。"
+  },
+  {
+    "id": "warehouse-contract",
+    "file": "ShelfRepository.java",
+    "source": "package org.orchid.stock.domain.repository;\n\n/**\n * 提供库位统计，由调用方管理事务。\n */\npublic interface ShelfRepository {\n    default boolean hasVacancy() {\n        return vacantCount() > 0;\n    }\n\n    /**\n     * 统计当前可分配的库位。\n     *\n     * @return 可用库位数量\n     */\n    long vacantCount();\n}\n",
+    "expected": [
+      "DDD012"
+    ],
+    "why": "自定义 default 方法缺中文 Javadoc，其他接口方法已有文档。"
+  },
+  {
+    "id": "hold-window",
+    "file": "HoldWindow.java",
+    "source": "package org.orchid.stock.domain.valueobject;\n\nimport java.time.Duration;\n\n/**\n * 锁定库存的有效时段。\n */\npublic final class HoldWindow {\n    /** 锁定持续时间。 */\n    private final Duration duration;\n\n    public HoldWindow(Duration duration) { this.duration = duration; }\n}\n",
+    "expected": [
+      "DDD012"
+    ],
+    "why": "字段中文注释仅占一行，没有分离 Javadoc 开头、正文和结束符。"
+  },
+  {
+    "id": "annotated-tax",
+    "file": "TaxPolicy.java",
+    "source": "package org.orchid.billing.domain.service;\n\nimport org.springframework.stereotype.Service;\n\n/**\n * 判断销售额是否满足免税条件。\n */\n@Service\npublic class TaxPolicy {\n    public boolean exempt(long annualSales) { return annualSales == 0; }\n}\n",
+    "expected": [
+      "DDD002",
+      "DDD015"
+    ],
+    "why": "领域服务引入 Spring 包并使用 @Service。"
+  },
+  {
+    "id": "merchant-refresh",
+    "file": "MerchantApplicationService.java",
+    "source": "package org.orchid.billing.application.service;\n\nimport org.orchid.billing.application.port.MerchantReadPort;\n\npublic class MerchantApplicationService {\n    private final MerchantReadPort merchantReadPort;\n    public MerchantApplicationService(MerchantReadPort merchantReadPort) {\n        this.merchantReadPort = merchantReadPort;\n    }\n\n    public long countActive() { return merchantReadPort.activeCount(); }\n}\n",
+    "expected": [],
+    "why": "构造注入不属于业务用例，无业务输入的查询允许无参。"
+  },
+  {
+    "id": "discount-engine",
+    "file": "DiscountPolicy.java",
+    "source": "package org.orchid.pricing.domain.service;\n\n/**\n * 旧的 @Service 声明已移至装配点。\n */\npublic class DiscountPolicy {\n    public boolean applies(long total) { return total > 0; }\n}\n",
+    "expected": [],
+    "why": "框架注解只出现在描述历史的 Javadoc 中。"
+  },
+  {
+    "id": "meter-core",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>metering-application</artifactId>\n  <version>1.4.0</version>\n  <!-- <dependency><groupId>org.orchid</groupId><artifactId>metering-interfaces</artifactId></dependency> -->\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>metering-domain</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [],
+    "why": "实际依赖仅指向本域模块，注释掉的旧依赖不生效。"
+  },
+  {
+    "id": "partial-waiver",
+    "file": "Waiver.java",
+    "source": "package org.orchid.billing.domain.entity;\n\nimport java.util.ArrayList;\nimport java.util.List;\n\n/**\n * 分项减免申请。\n */\npublic class Waiver {\n    /**\n     * 涉及的收费项目。\n     */\n    private final List<String> items = new ArrayList<>();\n\n    public List<String> itemCodes() {\n        List<String> result = this.items;\n        return result;\n    }\n}\n",
+    "expected": [
+      "DDD008"
+    ],
+    "why": "局部变量只转存列表引用，返回的仍是内部可变集合。"
+  },
+  {
+    "id": "rate-inbound",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>pricing-rpc-server</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>pricing-application</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [],
+    "why": "RPC 服务端可调用本上下文应用用例。"
+  },
+  {
+    "id": "parcel-size",
+    "file": "ParcelSizePolicy.java",
+    "source": "package org.orchid.dispatch.domain.service;\n\nimport org.orchid.stock.domain.entity.StockItem;\n\n/**\n * 依据装箱规格计算配送体积。\n */\npublic class ParcelSizePolicy {\n    public long volume(StockItem stockItem) {\n        return stockItem.packedVolume();\n    }\n}\n",
+    "expected": [
+      "DDD004"
+    ],
+    "why": "配送领域直接引用库存上下文领域实体。"
+  },
+  {
+    "id": "meter-stream",
+    "file": "ReadingListener.java",
+    "source": "package org.orchid.metering.interfaces.messaging.listener;\n\nimport org.springframework.kafka.annotation.KafkaListener;\nimport org.orchid.metering.domain.repository.ReadingRepository;\n\npublic class ReadingListener {\n    private final ReadingRepository readingRepository;\n\n    public ReadingListener(ReadingRepository readingRepository) {\n        this.readingRepository = readingRepository;\n    }\n\n    @KafkaListener(topics = \"reading-expired\")\n    public void onExpired(long id) {\n        readingRepository.deleteById(id);\n    }\n}\n",
+    "expected": [
+      "DDD010"
+    ],
+    "why": "Kafka 消费入口直接操作仓储。"
+  },
+  {
+    "id": "subscription-wire",
+    "file": "pom.xml",
+    "source": "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>org.orchid</groupId>\n  <artifactId>billing-rpc-client</artifactId>\n  <version>1.4.0</version>\n  <dependencies>\n    <dependency>\n      <groupId>org.orchid</groupId>\n      <artifactId>billing-rpc-server</artifactId>\n      <version>1.4.0</version>\n    </dependency>\n  </dependencies>\n</project>\n",
+    "expected": [
+      "DDD006"
+    ],
+    "why": "协议客户端模块不可直接依赖服务端模块。"
+  },
+  {
+    "id": "meter-gateway",
+    "file": "MeterGrpcService.java",
+    "source": "package org.orchid.metering.rpc.server;\n\nimport org.orchid.metering.infrastructure.persistence.MeterMapper;\n\npublic class MeterGrpcService {\n    private final MeterMapper meterMapper;\n    public MeterGrpcService(MeterMapper meterMapper) { this.meterMapper = meterMapper; }\n    public long count() { return meterMapper.count(); }\n}\n",
+    "expected": [
+      "DDD006"
+    ],
+    "why": "入站 RPC 服务直接调用基础设施持久化实现。"
+  },
+  {
+    "id": "account-alias",
+    "file": "AccountLabel.java",
+    "source": "package org.orchid.account.application.view;\n\nimport java.util.Optional;\n\npublic class AccountLabel {\n    public String format(Optional<AccountView> current) {\n        return current.map(view -> view.label()).orElse(\"\");\n    }\n}\n",
+    "expected": [
+      "DDD013"
+    ],
+    "why": "Optional<AccountView> 的 lambda 参数类型可由容器确定，应使用 accountView。"
+  }
+]

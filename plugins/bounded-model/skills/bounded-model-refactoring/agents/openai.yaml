@@ -1,0 +1,3 @@
+interface:
+  display_name: "Bounded Model 重构"
+  short_description: "规划并验证存量领域模型的渐进迁移、契约兼容和回退边界"

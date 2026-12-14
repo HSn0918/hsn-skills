@@ -6,7 +6,7 @@ Java DDD 工程划分为领域、应用、基础设施、接口和 RPC 五层。
 
 | 层 | 多模块命名 | 常用包 |
 | --- | --- | --- |
-| 领域 | `<service>-domain` | `entity`、`valueobject`、`repository`、`service`、`event` |
+| 领域 | `<service>-domain` | `entity`、`valueobject`、`specification/<context>`、`repository`、`service`、`event` |
 | 应用 | `<service>-application` | `command`、`query`、`service`、`assembler`、`view` |
 | 基础设施 | `<service>-infrastructure` | `persistence`、`repository`、`acl`、`messaging` |
 | 接口 | `<service>-interfaces` | `controller`、`messaging/listener`、`messaging/translator`、`scheduler` |
@@ -41,7 +41,7 @@ Java DDD 工程划分为领域、应用、基础设施、接口和 RPC 五层。
 | 确认预留 | `ReservationController.confirm` → `ConfirmReservationCommand` → `ReservationApplicationService.confirm` → `ReservationRepository` 加载 → `Reservation.confirm` 执行状态迁移 → 仓储保存 |
 | 查询预留列表 | `ReservationController.list` → `ReservationQueryService` → `ReservationReadPort` → 查询适配器 → `ReservationView` |
 | RPC 确认预留 | `ReservationGrpcService.confirm` → `ConfirmReservationCommand` → `ReservationApplicationService.confirm` |
-| 消费确认消息 | `ReservationConfirmedListener` → Translator → `ConfirmReservationCommand` → 应用用例协调幂等并调用聚合 |
+| 消费确认消息 | `ConfirmReservationListener` → Translator → `ConfirmReservationCommand` → 应用用例协调幂等并调用聚合 |
 
 例如，`Reservation.confirm` 只允许从 `PENDING` 进入 `CONFIRMED`。状态规则留在聚合。应用用例在事务中完成加载、调用和保存。HTTP 与 Kafka 的协议映射各自在入口完成，可以共用应用用例。
 

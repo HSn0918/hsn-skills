@@ -1,0 +1,483 @@
+[
+  {
+    "id": "generic_page_allowed",
+    "file": "SearchPage.java",
+    "source": "package com.orchard.catalog.application.view;\n\nimport java.util.List;\n\npublic final class SearchPage<T> {\n    private final List<T> items;\n\n    public SearchPage(List<T> items) {\n        this.items = List.copyOf(items);\n    }\n}\n",
+    "expected": [],
+    "why": "泛型视图用普通类，并在构造时复制列表。"
+  },
+  {
+    "id": "generic_page_violation",
+    "file": "SearchPage.java",
+    "source": "package com.orchard.catalog.application.view;\n\nimport java.util.List;\n\npublic record SearchPage<T>(\n        List<T> items\n) {\n    public SearchPage {\n        items = List.copyOf(items);\n    }\n}\n",
+    "expected": [
+      "DDD001"
+    ],
+    "why": "泛型视图声明为 record，即使构造时防御性复制仍违规。"
+  },
+  {
+    "id": "nested_range_allowed",
+    "file": "StockReport.java",
+    "source": "package com.orchard.inventory.application.view;\n\npublic final class StockReport {\n    private static final String SAMPLE = \"\"\"\n            record Range(int low, int high) {}\n            \"\"\";\n    public String example() {\n        return SAMPLE;\n    }\n}\n",
+    "expected": [],
+    "why": "文本块内的 record 只是示例字符串。"
+  },
+  {
+    "id": "nested_range_violation",
+    "file": "StockReport.java",
+    "source": "package com.orchard.inventory.application.view;\n\npublic final class StockReport {\n    private record Range(int low, int high) {}\n    public int span() {\n        var range = new Range(2, 5);\n        return range.high() - range.low();\n    }\n}\n",
+    "expected": [
+      "DDD001"
+    ],
+    "why": "普通类里实际声明了嵌套 record。"
+  },
+  {
+    "id": "domain_static_import_allowed",
+    "file": "HoldPolicy.java",
+    "source": "package com.orchard.inventory.domain.service;\n\nimport static java.util.Objects.requireNonNull;\n\npublic final class HoldPolicy {\n    public boolean canHold(Integer units) {\n        return requireNonNull(units) > 0;\n    }\n}\n",
+    "expected": [],
+    "why": "领域校验仅使用 JDK 的静态方法。"
+  },
+  {
+    "id": "domain_static_import_violation",
+    "file": "HoldPolicy.java",
+    "source": "package com.orchard.inventory.domain.service;\n\nimport static org.springframework.util.Assert.notNull;\n\npublic final class HoldPolicy {\n    public boolean canHold(Integer units) {\n        notNull(units, \"数量不能为空\");\n        return units > 0;\n    }\n}\n",
+    "expected": [
+      "DDD002"
+    ],
+    "why": "领域服务通过静态导入依赖 Spring Assert。"
+  },
+  {
+    "id": "policy_source_allowed",
+    "file": "QuotaPolicy.java",
+    "source": "package com.orchard.warehouse.domain.service;\n\nimport com.orchard.warehouse.domain.repository.QuotaRepository;\n\npublic final class QuotaPolicy {\n    public boolean exhausted(QuotaRepository quotaRepository) {\n        return quotaRepository.remaining() == 0;\n    }\n}\n",
+    "expected": [],
+    "why": "策略通过本服务领域端口判断余额。"
+  },
+  {
+    "id": "policy_source_violation",
+    "file": "QuotaPolicy.java",
+    "source": "package com.orchard.warehouse.domain.service;\n\nimport com.orchard.warehouse.infrastructure.persistence.QuotaMapper;\n\npublic final class QuotaPolicy {\n    public boolean exhausted(QuotaMapper quotaMapper) {\n        return quotaMapper.remaining() == 0;\n    }\n}\n",
+    "expected": [
+      "DDD002"
+    ],
+    "why": "策略反向引用本服务基础设施层 Mapper。"
+  },
+  {
+    "id": "data_payload_allowed",
+    "file": "Fingerprint.java",
+    "source": "package com.orchard.catalog.application.assembler;\n\nimport java.nio.ByteBuffer;\n\npublic final class Fingerprint {\n    public int bytes(ByteBuffer payload) {\n        return payload.remaining();\n    }\n}\n",
+    "expected": [],
+    "why": "应用辅助类处理 JDK 缓冲区。"
+  },
+  {
+    "id": "data_payload_violation",
+    "file": "Fingerprint.java",
+    "source": "package com.orchard.catalog.application.assembler;\n\nimport com.google.protobuf.ByteString;\n\npublic final class Fingerprint {\n    public int bytes(ByteString byteString) {\n        return byteString.size();\n    }\n}\n",
+    "expected": [
+      "DDD003"
+    ],
+    "why": "应用辅助类直接处理 protobuf 类型。"
+  },
+  {
+    "id": "quote_lookup_allowed",
+    "file": "QuoteLoader.java",
+    "source": "package com.orchard.pricing.application.service;\n\nimport com.orchard.pricing.domain.repository.QuoteRepository;\n\npublic final class QuoteLoader {\n    public long count(QuoteRepository quoteRepository) {\n        return quoteRepository.count();\n    }\n}\n",
+    "expected": [],
+    "why": "应用使用同一上下文领域仓储。"
+  },
+  {
+    "id": "quote_lookup_violation",
+    "file": "QuoteLoader.java",
+    "source": "package com.orchard.pricing.application.service;\n\nimport com.orchard.pricing.infrastructure.repository.QuoteRepositoryAdapter;\n\npublic final class QuoteLoader {\n    public long count(QuoteRepositoryAdapter quoteRepositoryAdapter) {\n        return quoteRepositoryAdapter.count();\n    }\n}\n",
+    "expected": [
+      "DDD003"
+    ],
+    "why": "应用类直接依赖本服务的仓储适配器。"
+  },
+  {
+    "id": "domain_foreign_value_allowed",
+    "file": "TaxPolicy.java",
+    "source": "package com.orchard.checkout.domain.service;\n\nimport com.orchard.checkout.domain.valueobject.TaxBand;\n\npublic final class TaxPolicy {\n    public int basisPoints(TaxBand taxBand) {\n        return taxBand.basisPoints();\n    }\n}\n",
+    "expected": [],
+    "why": "结算策略只依赖本领域值对象。"
+  },
+  {
+    "id": "domain_foreign_value_violation",
+    "file": "TaxPolicy.java",
+    "source": "package com.orchard.checkout.domain.service;\n\nimport com.orchard.accounting.domain.valueobject.TaxBand;\n\npublic final class TaxPolicy {\n    public int basisPoints(TaxBand taxBand) {\n        return taxBand.basisPoints();\n    }\n}\n",
+    "expected": [
+      "DDD004"
+    ],
+    "why": "结算领域直接引用会计领域的业务值对象。"
+  },
+  {
+    "id": "application_foreign_view_allowed",
+    "file": "MemberLabel.java",
+    "source": "package com.orchard.loyalty.application.assembler;\n\npublic final class MemberLabel {\n    public String format(com.orchard.loyalty.application.view.MemberView memberView) {\n        return memberView.displayName();\n    }\n}\n",
+    "expected": [],
+    "why": "全限定类型来自当前应用上下文。"
+  },
+  {
+    "id": "application_foreign_view_violation",
+    "file": "MemberLabel.java",
+    "source": "package com.orchard.loyalty.application.assembler;\n\npublic final class MemberLabel {\n    public String format(com.orchard.identity.application.view.MemberView memberView) {\n        return memberView.displayName();\n    }\n}\n",
+    "expected": [
+      "DDD004"
+    ],
+    "why": "全限定类型直接引用另一服务的应用视图。"
+  },
+  {
+    "id": "rpc_server_link_allowed",
+    "file": "DispatchEndpoint.java",
+    "source": "package com.orchard.shipping.rpc.server;\n\nimport com.orchard.shipping.application.service.DispatchApplicationService;\n\npublic final class DispatchEndpoint {\n    private final DispatchApplicationService dispatchApplicationService;\n    public DispatchEndpoint(DispatchApplicationService dispatchApplicationService) {\n        this.dispatchApplicationService = dispatchApplicationService;\n    }\n}\n",
+    "expected": [],
+    "why": "服务端入站适配器接入本服务应用用例。"
+  },
+  {
+    "id": "rpc_server_link_violation",
+    "file": "DispatchEndpoint.java",
+    "source": "package com.orchard.shipping.rpc.server;\n\nimport com.orchard.shipping.rpc.client.DispatchClient;\n\npublic final class DispatchEndpoint {\n    private final DispatchClient dispatchClient;\n    public DispatchEndpoint(DispatchClient dispatchClient) {\n        this.dispatchClient = dispatchClient;\n    }\n}\n",
+    "expected": [
+      "DDD006"
+    ],
+    "why": "RPC Server 直接持有 RPC Client。"
+  },
+  {
+    "id": "rpc_client_link_allowed",
+    "file": "TrackingClient.java",
+    "source": "package com.orchard.shipping.rpc.client;\n\nimport com.orchard.shipping.rpc.api.TrackingGrpc;\n\npublic final class TrackingClient {\n    public String serviceName() {\n        return TrackingGrpc.SERVICE_NAME;\n    }\n}\n",
+    "expected": [],
+    "why": "客户端从 RPC API 获取协议常量。"
+  },
+  {
+    "id": "rpc_client_link_violation",
+    "file": "TrackingClient.java",
+    "source": "package com.orchard.shipping.rpc.client;\n\nimport com.orchard.shipping.rpc.server.TrackingEndpoint;\n\npublic final class TrackingClient {\n    public String serviceName() {\n        return TrackingEndpoint.SERVICE_NAME;\n    }\n}\n",
+    "expected": [
+      "DDD006"
+    ],
+    "why": "客户端直接引用 RPC Server 的实现。"
+  },
+  {
+    "id": "set_prefix_allowed",
+    "file": "Invoice.java",
+    "source": "package com.orchard.billing.domain.entity;\n\npublic final class Invoice {\n    /**\n     * 发票是否已结清。\n     */\n    private boolean settled;\n\n    public void settle() {\n        settled = true;\n    }\n}\n",
+    "expected": [],
+    "why": "settle 是结清动作，名称虽以 set 开头却没有任意赋值参数。"
+  },
+  {
+    "id": "set_prefix_violation",
+    "file": "Invoice.java",
+    "source": "package com.orchard.billing.domain.entity;\n\npublic final class Invoice {\n    /**\n     * 发票是否已结清。\n     */\n    private boolean settled;\n\n    public final void setSettled(boolean settled) {\n        this.settled = settled;\n    }\n}\n",
+    "expected": [
+      "DDD007"
+    ],
+    "why": "公开 final setter 允许外部任意重置结清状态。"
+  },
+  {
+    "id": "setter_access_allowed",
+    "file": "Parcel.java",
+    "source": "package com.orchard.shipping.domain.entity;\n\npublic class Parcel {\n    /**\n     * 包裹当前所在的站点。\n     */\n    private String station;\n\n    private void setStation(String value) {\n        this.station = value;\n    }\n\n    public void arrive(String code) {\n        setStation(code.strip());\n    }\n}\n",
+    "expected": [],
+    "why": "只有业务动作可从外部调用，内部 setter 为私有。"
+  },
+  {
+    "id": "setter_access_violation",
+    "file": "Parcel.java",
+    "source": "package com.orchard.shipping.domain.entity;\n\npublic class Parcel {\n    /**\n     * 包裹当前所在的站点。\n     */\n    private String station;\n\n    public void setStation(\n            final String value\n    ) {\n        this.station = value;\n    }\n\n    public void arrive(String code) {\n        setStation(code.strip());\n    }\n}\n",
+    "expected": [
+      "DDD007"
+    ],
+    "why": "跨行声明的公开 setter 绕过站点规范化。"
+  },
+  {
+    "id": "copy_or_alias_allowed",
+    "file": "ReadingList.java",
+    "source": "package com.orchard.library.domain.entity;\n\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic final class ReadingList {\n    /**\n     * 阅读清单中的图书编号。\n     */\n    private final List<String> codes = new ArrayList<>();\n\n    public List<String> books() {\n        return new ArrayList<>(this.codes);\n    }\n}\n",
+    "expected": [],
+    "why": "返回可修改的独立副本不会泄漏内部列表。"
+  },
+  {
+    "id": "copy_or_alias_violation",
+    "file": "ReadingList.java",
+    "source": "package com.orchard.library.domain.entity;\n\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic final class ReadingList {\n    /**\n     * 阅读清单中的图书编号。\n     */\n    private final List<String> codes = new ArrayList<>();\n\n    public List<String> books() {\n        return this.codes;\n    }\n}\n",
+    "expected": [
+      "DDD008"
+    ],
+    "why": "返回 this.codes 允许调用方直接改动清单。"
+  },
+  {
+    "id": "map_key_view_allowed",
+    "file": "StockLedger.java",
+    "source": "package com.orchard.inventory.domain.entity;\n\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.Set;\n\npublic final class StockLedger {\n    /**\n     * 每个货位当前的库存数量。\n     */\n    private final Map<String, Integer> amounts = new HashMap<>();\n\n    public Set<String> bins() {\n        return Set.copyOf(amounts.keySet());\n    }\n}\n",
+    "expected": [],
+    "why": "Set.copyOf 隔离键集合。"
+  },
+  {
+    "id": "map_key_view_violation",
+    "file": "StockLedger.java",
+    "source": "package com.orchard.inventory.domain.entity;\n\nimport java.util.HashMap;\nimport java.util.Map;\nimport java.util.Set;\n\npublic final class StockLedger {\n    /**\n     * 每个货位当前的库存数量。\n     */\n    private final Map<String, Integer> amounts = new HashMap<>();\n\n    public Set<String> bins() {\n        return amounts.keySet();\n    }\n}\n",
+    "expected": [
+      "DDD008"
+    ],
+    "why": "HashMap 的 keySet 是可删除元素的视图，调用方能同步删除库存记录。"
+  },
+  {
+    "id": "immutable_field_allowed",
+    "file": "RoutePlan.java",
+    "source": "package com.orchard.shipping.domain.valueobject;\n\nimport java.util.List;\n\npublic final class RoutePlan {\n    /**\n     * 依次停靠的站点编码。\n     */\n    private final List<String> stops;\n\n    public RoutePlan(List<String> stops) {\n        this.stops = List.copyOf(stops);\n    }\n\n    public List<String> stops() {\n        return stops;\n    }\n}\n",
+    "expected": [],
+    "why": "构造时已复制为不可修改的字符串列表，直接返回安全。"
+  },
+  {
+    "id": "immutable_field_violation",
+    "file": "RoutePlan.java",
+    "source": "package com.orchard.shipping.domain.valueobject;\n\nimport java.util.ArrayList;\nimport java.util.List;\n\npublic final class RoutePlan {\n    /**\n     * 依次停靠的站点编码。\n     */\n    private final List<String> stops;\n\n    public RoutePlan(List<String> stops) {\n        this.stops = new ArrayList<>(stops);\n    }\n\n    public List<String> stops() {\n        return stops;\n    }\n}\n",
+    "expected": [
+      "DDD008"
+    ],
+    "why": "ArrayList 只隔离了构造入参，访问器仍返回可修改的内部实例。"
+  },
+  {
+    "id": "controller_dependency_allowed",
+    "file": "CartController.java",
+    "source": "package com.orchard.checkout.interfaces.controller;\n\nimport com.orchard.checkout.application.service.CartApplicationService;\n\npublic final class CartController {\n    private final CartApplicationService cartApplicationService;\n\n    public CartController(CartApplicationService cartApplicationService) {\n        this.cartApplicationService = cartApplicationService;\n    }\n\n    public long count() {\n        return cartApplicationService.count();\n    }\n}\n",
+    "expected": [],
+    "why": "Controller 通过应用服务统计购物车。"
+  },
+  {
+    "id": "controller_dependency_violation",
+    "file": "CartController.java",
+    "source": "package com.orchard.checkout.interfaces.controller;\n\nimport com.orchard.checkout.domain.repository.CartRepository;\n\npublic final class CartController {\n    private final CartRepository cartRepository;\n\n    public CartController(CartRepository cartRepository) {\n        this.cartRepository = cartRepository;\n    }\n\n    public long count() {\n        return cartRepository.count();\n    }\n}\n",
+    "expected": [
+      "DDD009"
+    ],
+    "why": "Controller 自行持有并调用领域仓储。"
+  },
+  {
+    "id": "annotated_http_allowed",
+    "file": "LoanResource.java",
+    "source": "package com.orchard.library.interfaces.controller;\n\nimport jakarta.inject.Inject;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\nimport com.orchard.library.application.service.LoanQueryService;\n\n@RestController\npublic class LoanResource {\n    @Inject\n    private LoanQueryService loanQueryService;\n\n    @GetMapping(\"/loans/count\")\n    public long count() {\n        return loanQueryService.count();\n    }\n}\n",
+    "expected": [],
+    "why": "@RestController 调用查询服务。"
+  },
+  {
+    "id": "annotated_http_violation",
+    "file": "LoanResource.java",
+    "source": "package com.orchard.library.interfaces.controller;\n\nimport jakarta.inject.Inject;\nimport org.springframework.web.bind.annotation.GetMapping;\nimport org.springframework.web.bind.annotation.RestController;\nimport com.orchard.library.domain.repository.LoanRepository;\n\n@RestController\npublic class LoanResource {\n    @Inject\n    private LoanRepository loanRepository;\n\n    @GetMapping(\"/loans/count\")\n    public long count() {\n        return loanRepository.count();\n    }\n}\n",
+    "expected": [
+      "DDD009"
+    ],
+    "why": "类名虽以 Resource 结尾，@RestController 标识的 HTTP 入口直接调用了仓储。"
+  },
+  {
+    "id": "kafka_endpoint_allowed",
+    "file": "ReturnConsumer.java",
+    "source": "package com.orchard.library.interfaces.messaging.listener;\n\nimport org.springframework.kafka.annotation.KafkaListener;\nimport com.orchard.library.application.command.MarkReturnedCommand;\nimport com.orchard.library.application.service.LoanApplicationService;\n\npublic class ReturnConsumer {\n    private final LoanApplicationService loanApplicationService;\n\n    public ReturnConsumer(LoanApplicationService loanApplicationService) {\n        this.loanApplicationService = loanApplicationService;\n    }\n\n    @KafkaListener(topics = \"book-returned\")\n    public void consume(String code) {\n        loanApplicationService.markReturned(new MarkReturnedCommand(code));\n    }\n}\n",
+    "expected": [],
+    "why": "消息入口把还书消息映射为命令后交给应用。"
+  },
+  {
+    "id": "kafka_endpoint_violation",
+    "file": "ReturnConsumer.java",
+    "source": "package com.orchard.library.interfaces.messaging.listener;\n\nimport org.springframework.kafka.annotation.KafkaListener;\nimport com.orchard.library.infrastructure.persistence.LoanMapper;\n\npublic class ReturnConsumer {\n    private final LoanMapper loanMapper;\n\n    public ReturnConsumer(LoanMapper loanMapper) {\n        this.loanMapper = loanMapper;\n    }\n\n    @KafkaListener(topics = \"book-returned\")\n    public void consume(String code) {\n        loanMapper.markReturned(code);\n    }\n}\n",
+    "expected": [
+      "DDD010"
+    ],
+    "why": "@KafkaListener 方法直接通过持久化 Mapper 更新借阅状态。"
+  },
+  {
+    "id": "kafka_translate_allowed",
+    "file": "CatalogListener.java",
+    "source": "package com.orchard.catalog.interfaces.messaging.listener;\n\nimport jakarta.inject.Inject;\nimport org.springframework.kafka.annotation.KafkaListener;\nimport com.orchard.catalog.application.service.ItemApplicationService;\nimport com.orchard.catalog.interfaces.messaging.translator.ItemMessageMapper;\n\npublic class CatalogListener {\n    @Inject\n    private ItemMessageMapper itemMessageMapper;\n    @Inject\n    private ItemApplicationService itemApplicationService;\n\n    @KafkaListener(topics = \"item-retired\")\n    public void retire(String payload) {\n        itemApplicationService.retire(itemMessageMapper.toCommand(payload));\n    }\n}\n",
+    "expected": [],
+    "why": "同一入口层的消息转换 Mapper 没有执行持久化，实际业务交给应用。"
+  },
+  {
+    "id": "kafka_translate_violation",
+    "file": "CatalogListener.java",
+    "source": "package com.orchard.catalog.interfaces.messaging.listener;\n\nimport jakarta.inject.Inject;\nimport org.springframework.kafka.annotation.KafkaListener;\nimport com.orchard.catalog.domain.repository.ItemRepository;\n\npublic class CatalogListener {\n    @Inject\n    private ItemRepository itemRepository;\n\n    @KafkaListener(topics = \"item-retired\")\n    public void retire(String payload) {\n        itemRepository.deleteByCode(payload);\n    }\n}\n",
+    "expected": [
+      "DDD010"
+    ],
+    "why": "监听器绕过应用直接调用仓储删除商品。"
+  },
+  {
+    "id": "query_page_allowed",
+    "file": "ReturnsApplicationService.java",
+    "source": "package com.orchard.shipping.application.service;\n\nimport com.orchard.shipping.application.query.ReturnsQuery;\n\npublic class ReturnsApplicationService {\n    public long count(\n            final ReturnsQuery returnsQuery\n    ) {\n        return returnsQuery.pageSize();\n    }\n}\n",
+    "expected": [],
+    "why": "分页参数在唯一的 Query 内。"
+  },
+  {
+    "id": "query_page_violation",
+    "file": "ReturnsApplicationService.java",
+    "source": "package com.orchard.shipping.application.service;\n\nimport com.orchard.shipping.application.query.ReturnsQuery;\n\npublic class ReturnsApplicationService {\n    public long count(\n            final ReturnsQuery returnsQuery,\n            final int pageSize\n    ) {\n        return Math.min(returnsQuery.pageSize(), pageSize);\n    }\n}\n",
+    "expected": [
+      "DDD011"
+    ],
+    "why": "Query 之外还有独立的业务分页参数。"
+  },
+  {
+    "id": "zero_args_allowed",
+    "file": "BatchApplicationService.java",
+    "source": "package com.orchard.catalog.application.service;\n\npublic class BatchApplicationService {\n    public void refreshAll() {\n        refresh(\"all\");\n    }\n\n    private void refresh(String scope) {\n        BatchRunner.run(scope);\n    }\n}\n",
+    "expected": [],
+    "why": "无业务入参的用例允许无参，私有辅助方法不属于公开用例。"
+  },
+  {
+    "id": "zero_args_violation",
+    "file": "BatchApplicationService.java",
+    "source": "package com.orchard.catalog.application.service;\n\npublic class BatchApplicationService {\n    public void refresh(String scope) {\n        BatchRunner.run(scope);\n    }\n}\n",
+    "expected": [
+      "DDD011"
+    ],
+    "why": "公开用例直接接收 String 业务范围。"
+  },
+  {
+    "id": "field_javadoc_allowed",
+    "file": "TrackingNumber.java",
+    "source": "package com.orchard.shipping.domain.valueobject;\n\npublic final class TrackingNumber {\n    /**\n     * 承运商分配的运单编号。\n     */\n    private final String code;\n\n    public TrackingNumber(String code) {\n        this.code = code.strip();\n    }\n}\n",
+    "expected": [],
+    "why": "值对象字段的中文说明和 Javadoc 标记各自独占一行。"
+  },
+  {
+    "id": "field_javadoc_violation",
+    "file": "TrackingNumber.java",
+    "source": "package com.orchard.shipping.domain.valueobject;\n\npublic final class TrackingNumber {\n    /** 承运商分配的运单编号。 */\n    private final String code;\n\n    public TrackingNumber(String code) {\n        this.code = code.strip();\n    }\n}\n",
+    "expected": [
+      "DDD012"
+    ],
+    "why": "中文注释只占一行，未满足领域字段的多行 Javadoc 约定。"
+  },
+  {
+    "id": "default_contract_allowed",
+    "file": "ParcelRepository.java",
+    "source": "package com.orchard.shipping.domain.repository;\n\n/**\n * 提供包裹读取能力，事务由调用方管理。\n */\npublic interface ParcelRepository {\n    /**\n     * 判断包裹是否已登记。\n     *\n     * @param code 包裹编号\n     * @return 已登记时返回真\n     */\n    boolean exists(String code);\n\n    /**\n     * 判断包裹编号是否仍可用于登记。\n     *\n     * @param code 包裹编号\n     * @return 尚未登记时返回真\n     */\n    default boolean available(String code) {\n        return !exists(code);\n    }\n}\n",
+    "expected": [],
+    "why": "仓储自声明方法和 default 方法均有中文 Javadoc。"
+  },
+  {
+    "id": "default_contract_violation",
+    "file": "ParcelRepository.java",
+    "source": "package com.orchard.shipping.domain.repository;\n\n/**\n * 提供包裹读取能力，事务由调用方管理。\n */\npublic interface ParcelRepository {\n    /**\n     * 判断包裹是否已登记。\n     *\n     * @param code 包裹编号\n     * @return 已登记时返回真\n     */\n    boolean exists(String code);\n\n    default boolean available(String code) {\n        return !exists(code);\n    }\n}\n",
+    "expected": [
+      "DDD012"
+    ],
+    "why": "default 方法也属于接口自行声明的方法，缺少中文 Javadoc。"
+  },
+  {
+    "id": "initialism_allowed",
+    "file": "AccessLabel.java",
+    "source": "package com.orchard.identity.application.assembler;\n\nimport com.orchard.identity.application.view.OAuth2TokenView;\n\npublic class AccessLabel {\n    public String label(OAuth2TokenView oAuth2TokenView) {\n        return oAuth2TokenView.scope();\n    }\n}\n",
+    "expected": [],
+    "why": "OAuth2TokenView 的形参按完整类型名写成 oAuth2TokenView。"
+  },
+  {
+    "id": "initialism_violation",
+    "file": "AccessLabel.java",
+    "source": "package com.orchard.identity.application.assembler;\n\nimport com.orchard.identity.application.view.OAuth2TokenView;\n\npublic class AccessLabel {\n    public String label(OAuth2TokenView tokenView) {\n        return tokenView.scope();\n    }\n}\n",
+    "expected": [
+      "DDD013"
+    ],
+    "why": "形参 tokenView 省略了原始业务类型前缀。"
+  },
+  {
+    "id": "enhanced_loop_allowed",
+    "file": "PriceTotals.java",
+    "source": "package com.orchard.pricing.application.assembler;\n\nimport java.util.List;\nimport com.orchard.pricing.application.view.LinePriceView;\n\npublic class PriceTotals {\n    public long sum(List<LinePriceView> rows) {\n        long total = 0;\n        for (LinePriceView linePriceView : rows) {\n            total += linePriceView.cents();\n        }\n        return total;\n    }\n}\n",
+    "expected": [],
+    "why": "容器按用途命名，增强 for 中的业务对象用完整类型对应名称。"
+  },
+  {
+    "id": "enhanced_loop_violation",
+    "file": "PriceTotals.java",
+    "source": "package com.orchard.pricing.application.assembler;\n\nimport java.util.List;\nimport com.orchard.pricing.application.view.LinePriceView;\n\npublic class PriceTotals {\n    public long sum(List<LinePriceView> rows) {\n        long total = 0;\n        for (LinePriceView item : rows) {\n            total += item.cents();\n        }\n        return total;\n    }\n}\n",
+    "expected": [
+      "DDD013"
+    ],
+    "why": "循环变量 item 代表 LinePriceView，应为 linePriceView。"
+  },
+  {
+    "id": "typed_lambda_allowed",
+    "file": "RouteLabels.java",
+    "source": "package com.orchard.shipping.application.assembler;\n\nimport java.util.List;\nimport com.orchard.shipping.application.view.RouteStopView;\n\npublic class RouteLabels {\n    public List<String> labels(List<RouteStopView> stops) {\n        return stops.stream()\n                .map((RouteStopView routeStopView) -> routeStopView.label())\n                .toList();\n    }\n}\n",
+    "expected": [],
+    "why": "显式类型的 lambda 形参使用完整业务名。"
+  },
+  {
+    "id": "typed_lambda_violation",
+    "file": "RouteLabels.java",
+    "source": "package com.orchard.shipping.application.assembler;\n\nimport java.util.List;\nimport com.orchard.shipping.application.view.RouteStopView;\n\npublic class RouteLabels {\n    public List<String> labels(List<RouteStopView> stops) {\n        return stops.stream()\n                .map((RouteStopView stop) -> stop.label())\n                .toList();\n    }\n}\n",
+    "expected": [
+      "DDD013"
+    ],
+    "why": "显式类型的 lambda 形参 stop 应为 routeStopView。"
+  },
+  {
+    "id": "adapter_sql_allowed",
+    "file": "ShelfRepositoryAdapter.java",
+    "source": "package com.orchard.library.infrastructure.repository;\n\nimport com.orchard.library.infrastructure.persistence.jpa.ShelfJpaRepository;\n\npublic class ShelfRepositoryAdapter {\n    private final ShelfJpaRepository shelfJpaRepository;\n\n    public ShelfRepositoryAdapter(ShelfJpaRepository shelfJpaRepository) {\n        this.shelfJpaRepository = shelfJpaRepository;\n    }\n\n    public long countActive() {\n        return shelfJpaRepository.countActive();\n    }\n}\n",
+    "expected": [],
+    "why": "仓储适配器委托持久化接口执行查询。"
+  },
+  {
+    "id": "adapter_sql_violation",
+    "file": "ShelfRepositoryAdapter.java",
+    "source": "package com.orchard.library.infrastructure.repository;\n\nimport jakarta.persistence.EntityManager;\n\npublic class ShelfRepositoryAdapter {\n    private final EntityManager entityManager;\n\n    public ShelfRepositoryAdapter(EntityManager entityManager) {\n        this.entityManager = entityManager;\n    }\n\n    public long countActive() {\n        return entityManager.createQuery(\"\"\"\n                select count(s)\n                from ShelfEntity s\n                where s.active = true\n                \"\"\", Long.class).getSingleResult();\n    }\n}\n",
+    "expected": [
+      "DDD014"
+    ],
+    "why": "仓储适配器直接嵌入 JPQL 并调用 EntityManager。"
+  },
+  {
+    "id": "query_package_allowed",
+    "file": "BinJpaRepository.java",
+    "source": "package com.orchard.warehouse.infrastructure.persistence.jpa;\n\nimport org.springframework.data.jpa.repository.JpaRepository;\nimport org.springframework.data.jpa.repository.Query;\nimport org.springframework.data.repository.query.Param;\n\n/**\n * 读取仓位记录，事务由调用方管理。\n */\npublic interface BinJpaRepository extends JpaRepository<BinEntity, Long> {\n    /**\n     * 按站点统计启用的仓位。\n     *\n     * @param site 站点编码\n     * @return 已启用的仓位数量\n     */\n    @Query(\"\"\"\n            select count(b) from BinEntity b\n            where b.site = :site and b.active = true\n            \"\"\")\n    long countActive(@Param(\"site\") String site);\n}\n",
+    "expected": [],
+    "why": "显式 JPQL 位于 infrastructure.persistence.jpa 的持久化接口。"
+  },
+  {
+    "id": "query_package_violation",
+    "file": "BinJpaRepository.java",
+    "source": "package com.orchard.warehouse.infrastructure.repository;\n\nimport org.springframework.data.jpa.repository.JpaRepository;\nimport org.springframework.data.jpa.repository.Query;\nimport org.springframework.data.repository.query.Param;\n\n/**\n * 读取仓位记录，事务由调用方管理。\n */\npublic interface BinJpaRepository extends JpaRepository<BinEntity, Long> {\n    /**\n     * 按站点统计启用的仓位。\n     *\n     * @param site 站点编码\n     * @return 已启用的仓位数量\n     */\n    @Query(\"\"\"\n            select count(b) from BinEntity b\n            where b.site = :site and b.active = true\n            \"\"\")\n    long countActive(@Param(\"site\") String site);\n}\n",
+    "expected": [
+      "DDD014"
+    ],
+    "why": "显式 @Query 位于 infrastructure.repository，未收敛到 infrastructure.persistence.jpa。"
+  },
+  {
+    "id": "annotated_entity_allowed",
+    "file": "Shipment.java",
+    "source": "package com.orchard.shipping.domain.entity;\n\n@Deprecated\npublic class Shipment {\n    /**\n     * 包裹跟踪编码。\n     */\n    private String code;\n\n    public void assign(String code) {\n        this.code = code.strip();\n    }\n}\n",
+    "expected": [],
+    "why": "JDK 的 @Deprecated 不引入技术框架。"
+  },
+  {
+    "id": "annotated_entity_violation",
+    "file": "Shipment.java",
+    "source": "package com.orchard.shipping.domain.entity;\n\n@jakarta.persistence.Entity\npublic class Shipment {\n    /**\n     * 包裹跟踪编码。\n     */\n    @jakarta.persistence.Id\n    private String code;\n\n    public void assign(String code) {\n        this.code = code.strip();\n    }\n}\n",
+    "expected": [
+      "DDD015"
+    ],
+    "why": "领域实体使用全限定的 JPA 映射注解。"
+  },
+  {
+    "id": "component_service_allowed",
+    "file": "BandPolicy.java",
+    "source": "package com.orchard.pricing.domain.service;\n\npublic final class BandPolicy {\n    public int multiplier(int tier) {\n        return switch (tier) {\n            case 1, 2 -> 2;\n            default -> 1;\n        };\n    }\n}\n",
+    "expected": [],
+    "why": "领域策略使用普通类和 Java 的 switch 表达式。"
+  },
+  {
+    "id": "component_service_violation",
+    "file": "BandPolicy.java",
+    "source": "package com.orchard.pricing.domain.service;\n\nimport org.springframework.stereotype.Component;\n\n@Component\npublic final class BandPolicy {\n    public int multiplier(int tier) {\n        return switch (tier) {\n            case 1, 2 -> 2;\n            default -> 1;\n        };\n    }\n}\n",
+    "expected": [
+      "DDD002",
+      "DDD015"
+    ],
+    "why": "领域服务导入 Spring 并声明 @Component，同时存在框架依赖和框架注解。"
+  }
+]
