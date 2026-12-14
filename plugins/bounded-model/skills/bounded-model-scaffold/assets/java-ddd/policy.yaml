@@ -1,0 +1,3 @@
+version: 1
+architecture:
+  bootstrapModule: interfaces

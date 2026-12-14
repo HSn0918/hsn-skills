@@ -41,12 +41,24 @@ def _regular(root, path):
     return current.is_file()
 
 
+def _included(parts):
+    # A Java package segment such as "test" or "build" is not a test or build tree.
+    for i, part in enumerate(parts):
+        if parts[i:i + 3] == ("src", "main", "java"):
+            return all(p not in SKIP or p.isidentifier() for p in parts[i + 3:])
+        if part in SKIP:
+            return False
+    return True
+
+
 def _production(root):
     def fail(error):
         raise ValueError("cannot enumerate project sources") from error
 
     for folder, dirs, names in os.walk(root, onerror=fail):
-        dirs[:] = [name for name in dirs if name not in SKIP]
+        if not SKIP.isdisjoint(dirs):
+            parts = Path(folder).relative_to(root).parts
+            dirs[:] = [name for name in dirs if name not in SKIP or _included((*parts, name))]
         for name in names:
             if name != "pom.xml" and not name.endswith(".java"):
                 continue
@@ -89,7 +101,7 @@ def _changes(root, staged):
         names += _git(root, "ls-files", "-z", "--others", "--exclude-standard")
     paths = {Path(os.fsdecode(name)) for name in names.split(b"\0") if name}
     return {_relative(path) for path in paths
-            if _supported(path) and SKIP.isdisjoint(path.parts)}
+            if _supported(path) and _included(path.parts)}
 
 
 def _materialize(root, dest, targets, deep, config):
@@ -99,7 +111,7 @@ def _materialize(root, dest, targets, deep, config):
             continue
         meta, name = entry.split(b"\t", 1)
         path = Path(os.fsdecode(name))
-        context = SKIP.isdisjoint(path.parts) and (
+        context = _included(path.parts) and (
             path.name == "pom.xml" or (deep and path.suffix == ".java")
         )
         if path not in targets and path not in SETTINGS and path != config and not context:

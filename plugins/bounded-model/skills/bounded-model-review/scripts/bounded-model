@@ -1,14 +1,52 @@
 #!/usr/bin/env python3
 """Command entry point for the project-local or installed Bounded Model skill."""
-import sys
 from pathlib import Path
+import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from check_java_ddd import main
+CLI = Path(__file__).resolve()
+HERE = CLI.parent
+sys.path.insert(0, str(HERE))
+
+from check_java_ddd import VERSION, main as check
+
+
+def run(args):
+    if not args or args[0] in {"-h", "--help"}:
+        print(f"""Bounded Model {VERSION}
+  bounded-model workflow                         查看完整工作流与分支
+  bounded-model init NAME [PARENT]                新建或补齐 Java DDD 项目
+  bounded-model ddd build NAME [PARENT]           兼容 just ddd build
+  bounded-model overview [--root DIR] [--graph]  全量项目总览
+  bounded-model check [--changed|--staged|--full] [--deep] [--graph]
+  bounded-model baseline [--root DIR]             生成存量问题基线
+各命令后加 --help 查看参数。""")
+        return 0
+    if args[0] == "workflow":
+        if len(args) > 1 and args[1:] not in (["-h"], ["--help"]):
+            raise ValueError("用法: bounded-model workflow")
+        guide = HERE.parent / "references/overview.md"
+        if not guide.exists():
+            guide = HERE.parents[1] / "bounded-model-workflow/references/overview.md"
+        print(guide.read_text(encoding="utf-8").rstrip())
+        return 0
+    if args[0] in ("init", "ddd"):
+        if args[0] == "ddd" and args[1:2] != ["build"]:
+            usage = "用法: bounded-model ddd build NAME [PARENT] [options]"
+            if args[1:] in (["-h"], ["--help"]):
+                print(usage)
+                return 0
+            raise ValueError(usage)
+        if not (HERE / "scaffold_ddd.py").is_file():
+            sys.path.insert(0, str(HERE.parents[1] / "bounded-model-scaffold/scripts"))
+        from scaffold_ddd import main as scaffold
+        offset = 2 if args[0] == "ddd" else 1
+        return scaffold(args[offset:], CLI)
+    return check()
+
 
 try:
-    sys.exit(main())
+    sys.exit(run(sys.argv[1:]))
 except (ValueError, OSError) as error:
     print(f"Bounded Model: {error}", file=sys.stderr)
     sys.exit(2)

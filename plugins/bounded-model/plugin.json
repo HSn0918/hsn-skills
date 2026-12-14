@@ -1,13 +1,13 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "bounded-model",
-  "version": "0.4.0",
-  "description": "Java DDD 现状分析、设计、实现、重构与 AST 审查。",
+  "version": "0.5.0",
+  "description": "Java DDD 工作流总览、项目脚手架、架构图、分析、设计、实现、重构与 AST 审查。",
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "Bounded Model",
-        "shortDescription": "Java DDD 现状分析、设计、实现、重构与 AST 审查。",
+        "shortDescription": "一键生成 Java DDD 工程，从架构总览到设计、实现与审查。",
         "category": "Developer Tools"
       }
     }

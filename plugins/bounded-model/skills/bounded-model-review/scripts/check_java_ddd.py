@@ -2,7 +2,7 @@
 """Run Bounded Model Java AST, symbol and Maven dependency checks."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import nullcontext
 import json
 import os
@@ -12,10 +12,10 @@ import sys
 from check_dependencies import ALLOWED, MODULE, _read_pom, pom_violations
 from diagnostics import Finding, digest, groups, save_baseline, unsuppressed, write_artifact
 from java_runner import run_batch
-from policy import BASELINE, CONFIG, SEVERITY, java_flags, load_policy
-from project_sources import Snapshot, snapshot, _production
+from policy import BASELINE, CONFIG, LEVELS, SEVERITY, java_flags, load_policy
+from project_sources import SKIP, Snapshot, snapshot, _production
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 COMPONENTS = {
     "local-flow": {"local-flow"}, "cross-context": {"DDD004"}, "rpc-java": {"rpc-java"},
     "entrypoints": {"entrypoints", "DDD009", "DDD010"}, "annotations": {"DDD015"},
@@ -45,10 +45,26 @@ def scan_java(paths, prefixes=None, protocols=(), disabled=(), shared=(), *,
     return {path: [row[:3] for row in items] for path, items in rows.items()}
 
 
+def validate_graph(path):
+    if path.suffix.lower() != ".html" or path.is_symlink():
+        raise ValueError("--graph expects an HTML file")
+    for parent in path.parents:
+        if parent.exists() and not parent.is_dir():
+            raise ValueError(f"invalid report directory: {parent}")
+    if path.exists():
+        if not path.is_file():
+            raise ValueError("--graph expects an HTML file")
+        with path.open("rb") as existing:
+            if not existing.read(64).startswith(b"<!-- bounded-model-report -->"):
+                raise ValueError("refusing to replace an unrelated HTML file")
+
+
 def arguments():
     argv = sys.argv[1:]
-    action = argv.pop(0) if argv and argv[0] in ("check", "baseline") else "legacy"
-    parser = argparse.ArgumentParser(description=__doc__, usage="%(prog)s [check|baseline] [options] [FILE ...]")
+    action = argv.pop(0) if argv and argv[0] in ("check", "baseline", "overview") else "legacy"
+    description = "Summarize one full project, including baseline findings." if action == "overview" else __doc__
+    parser = argparse.ArgumentParser(description=description,
+                                     usage="%(prog)s [check|baseline|overview] [options] [FILE ...]")
     parser.add_argument("--version", action="version", version=VERSION)
     scopes = parser.add_mutually_exclusive_group()
     for scope in ("full", "changed", "staged"):
@@ -77,6 +93,10 @@ def arguments():
     parser.add_argument("--disable-rule", action="append", default=[], choices=sorted(SEVERITY))
     parser.add_argument("files", type=Path, nargs="*", metavar="FILE")
     args = parser.parse_args(argv)
+    if action == "overview":
+        if args.files or args.scope in ("changed", "staged"):
+            parser.error("overview requires a full project. Use check for selected files")
+        args.scope = "full"
     if args.scope and args.files:
         parser.error("choose files or a project scope")
     if action == "baseline" and (args.files or args.scope in ("changed", "staged") or
@@ -101,7 +121,7 @@ def arguments():
         parser.error("deep ablation requires --deep")
     if action == "legacy" and not args.files:
         if not (args.scope or args.deep or args.graph):
-            parser.error("expected check, baseline or explicit inputs")
+            parser.error("expected check, baseline, overview or explicit inputs")
         action = "check"
     args.action = action
     args.disabled = set(args.disable_rule)
@@ -125,12 +145,7 @@ def arguments():
             config = config.parent.resolve() / config.name
         args.config = config.relative_to(args.root) if config.is_relative_to(args.root) else config
     if args.graph:
-        if args.graph.suffix.lower() != ".html" or args.graph.is_symlink():
-            parser.error("--graph expects an HTML file")
-        if args.graph.exists():
-            with args.graph.open("rb") as existing:
-                if not existing.read(64).startswith(b"<!-- bounded-model-report -->"):
-                    parser.error("refusing to replace an unrelated HTML file")
+        validate_graph(args.graph)
     return args
 
 
@@ -152,6 +167,11 @@ def project_policy(args, source_root):
 
 
 def select(args):
+    if args.action == "overview" and any(
+        (child / ".git").exists() for child in args.root.iterdir()
+        if child.name not in SKIP and not child.is_symlink() and child.is_dir()
+    ):
+        raise ValueError("检测到独立子仓库，请用 --root 选择单个项目")
     if args.action == "legacy":
         files = list(dict.fromkeys(args.files))
         if any(p.suffix != ".java" and p.name != "pom.xml" for p in files):
@@ -234,6 +254,46 @@ def collect(args, snap, policy, report):
     return sorted(rows, key=lambda r: (r.path, r.line, r.rule, r.detail))
 
 
+def overview(report):
+    return {
+        "javaFiles": report["sources"],
+        "pomFiles": report["scanned"] - report["sources"],
+        "entryModules": [m for m in report["modules"] if m.endswith(("-interfaces", "-rpc-server"))],
+        "violatingDependencies": sum(e["violation"] for e in report["dependencies"]),
+        "callSites": len(report["calls"]),
+        "ruleCounts": dict(sorted(Counter(f["rule"] for f in report["findings"]).items())),
+    }
+
+
+def print_overview(report):
+    summary = report["overview"]
+    mode = "深度" if report["mode"] == "deep" else "快速"
+    print(f'{report["project"]} · 全量{mode}总览 · Java {summary["javaFiles"]} · POM {summary["pomFiles"]}')
+    print(f'已识别分层模块 {len(report["modules"])} · 模块间直接依赖 {len(report["dependencies"])}'
+          f' · 违规依赖 {summary["violatingDependencies"]}')
+    targets = defaultdict(list)
+    for edge in report["dependencies"]:
+        flag = ", 违规" if edge["violation"] else ""
+        targets[edge["from"]].append(f'{edge["to"]} [{edge["scope"]}{flag}]')
+    for name in sorted(set(report["modules"]).union(targets)):
+        dependencies = "、".join(targets[name]) or "未识别到直接分层依赖"
+        print(f"  {name} → {dependencies}")
+    if summary["entryModules"]:
+        print("入口候选模块 · " + "、".join(summary["entryModules"]))
+    if report["mode"] == "deep":
+        if not summary["javaFiles"] or "type-resolution" in report["disabled"]:
+            print("未运行 Java 类型解析")
+        elif "call-graph" in report["disabled"]:
+            print("已关闭调用图")
+        else:
+            print(f'已解析调用位置 {summary["callSites"]}')
+        if report["partial"]:
+            print(f'解析不完整，{report["unresolved"]} 项错误')
+    print("诊断（含基线） · " + " · ".join(f'{level} {report["counts"].get(level, 0)}' for level in LEVELS))
+    if summary["ruleCounts"]:
+        print("规则分布 · " + " · ".join(f"{rule} × {count}" for rule, count in summary["ruleCounts"].items()))
+
+
 def present(args, report):
     if args.graph:
         from graph import render_graph
@@ -245,15 +305,17 @@ def present(args, report):
         print(f'INCOMPLETE: {report["unresolved"]} javac errors. Check --classpath, generated types or --format json.',
               file=sys.stderr)
     rows = report["findings"]
+    if args.action == "overview":
+        print_overview(report)
     if args.action == "legacy" or args.details:
         for row in rows:
             print("{path}:{line}: {rule}: {severity} {detail}".format(**row))
-    else:
+    elif args.action != "overview":
         for group in report["groups"]:
             first = rows[group["items"][0]]
             print(f'{first["path"]}:{first["line"]}: {group["kind"]}: {group["severity"]} '
                   f'{first["detail"]} ({len(group["items"])})')
-    if args.action != "legacy":
+    if args.action in ("check", "baseline"):
         print(f'{report["project"]} {report["scope"]} {report["mode"]} | files {report["scanned"]} | '
               f'findings {len(rows)} | groups {len(report["groups"])} | baseline {report["baselineMatched"]}')
         if args.action == "baseline":
@@ -268,6 +330,8 @@ def main():
         print("Disabled: " + ", ".join(sorted(args.disabled)), file=sys.stderr)
     scope, context = select(args)
     with context as snap:
+        if args.action == "overview" and not snap.targets:
+            raise ValueError("没有找到生产 Java 源文件或 pom.xml，请核对 --root")
         policy = project_policy(args, snap.root)
         mode = "deep" if args.deep else "fast"
         report = dict(project=args.root.name, version=VERSION, mode=mode, scope=scope, scanned=len(snap.targets),
@@ -285,6 +349,8 @@ def main():
             rows = remaining
         report.update(findings=[r.export() for r in rows], groups=groups(rows),
                       counts=dict(Counter(r.severity for r in rows)))
+        if args.action == "overview":
+            report["overview"] = overview(report)
         present(args, report)
         if report["partial"] and not args.allow_partial:
             return 2

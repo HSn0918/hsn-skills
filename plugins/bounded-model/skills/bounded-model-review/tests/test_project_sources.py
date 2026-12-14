@@ -51,6 +51,17 @@ class ProjectSourcesTest(unittest.TestCase):
             with self.assertRaises(ValueError), snapshot(self.root, scope, False):
                 pass
 
+    def test_production_package_names_are_not_build_directories(self):
+        self.git("init")
+        package = self.put("test-domain/src/main/java/org/build/test/domain/Order.java")
+        self.put("test-domain/target/src/main/java/org/build/test/Generated.java")
+        self.put("test-domain/src/test/java/org/build/test/OrderTest.java")
+        self.git("add", ".")
+        for scope in ("full", "changed", "staged"):
+            with self.subTest(scope=scope), snapshot(self.root, scope, True) as view:
+                self.assertEqual(view.targets, [package])
+                self.assertEqual(view.sources, [package])
+
     def test_unsafe_and_missing_files(self):
         java = self.put("src/A.java")
         (self.root / "link").symlink_to(self.root / "src")

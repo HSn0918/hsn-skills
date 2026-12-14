@@ -1,11 +1,13 @@
 ---
 name: bounded-model-workflow
 description: >-
-  为 Java DDD 开发选择分析、设计、实现、重构和审查的执行顺序。
-  用于从需求到交付、按提纲先出方案，或根据任务范围裁剪开发流程。
+  Java DDD 的工作流总览和统一入口。用于“有哪些流程”“怎么开始”“下一步做什么”、从需求到交付或先出方案。
+  按任务选择新建工程、看项目全貌、分析、设计、实现、重构和审查。
 ---
 
-# Bounded Model 开发流程
+# Bounded Model 工作流总览
+
+只问流程时，按[工作流速查](references/overview.md)说明入口、阶段和交付物，可执行 `bounded-model workflow`。需要了解实际服务结构时走项目总览。
 
 ## 任务选择
 
@@ -13,6 +15,8 @@ description: >-
 
 | 任务 | 执行路径 | 停止条件 |
 | --- | --- | --- |
+| 一键生成 Java DDD 项目 | [项目脚手架](../bounded-model-scaffold/SKILL.md) → [项目总览](../bounded-model-overview/SKILL.md) | 核对文件、依赖和构建结果，不自动启动服务 |
+| 接手服务、看全貌、画架构图 | [项目总览](../bounded-model-overview/SKILL.md) → 按需追踪具体用例 | 说明服务结构、入口、风险与未知项 |
 | 解释、定位、看现状、评估重构可行性 | [分析](../bounded-model-analysis/SKILL.md) | 只读给出证据与未知项 |
 | 审查代码或设计 | [审查](../bounded-model-review/SKILL.md) | 只报发现，未经要求不改代码 |
 | 只要方案 | 分析 → [设计](../bounded-model-design/SKILL.md) | 交付前两阶段，等待继续指令 |

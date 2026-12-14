@@ -4,7 +4,9 @@ Bounded Model 是一组用于 Java DDD 开发的 Codex 技能。
 
 | Skill | 适用场景 |
 | --- | --- |
-| [`$bounded-model:bounded-model-workflow`](plugins/bounded-model/skills/bounded-model-workflow/SKILL.md) | 按实际任务选择分析、设计、实施和审查路径 |
+| [`$bounded-model:bounded-model-workflow`](plugins/bounded-model/skills/bounded-model-workflow/SKILL.md) | [工作流总览](plugins/bounded-model/skills/bounded-model-workflow/references/overview.md)，按实际任务选择入口和交付物 |
+| [`$bounded-model:bounded-model-scaffold`](plugins/bounded-model/skills/bounded-model-scaffold/SKILL.md) | 一键生成 Java 21 多模块骨架、检查、构建和出图 |
+| [`$bounded-model:bounded-model-overview`](plugins/bounded-model/skills/bounded-model-overview/SKILL.md) | 只读查看单个服务的分层、依赖、入口和诊断 |
 | [`$bounded-model:bounded-model-analysis`](plugins/bounded-model/skills/bounded-model-analysis/SKILL.md) | 只读追踪模块、用例、数据所有权与事务 |
 | [`$bounded-model:bounded-model-design`](plugins/bounded-model/skills/bounded-model-design/SKILL.md) | 建模、划定聚合和事务边界、交付设计 |
 | [`$bounded-model:bounded-model-implementation`](plugins/bounded-model/skills/bounded-model-implementation/SKILL.md) | 实现已确认的设计，接通应用、领域和适配器 |
@@ -21,6 +23,32 @@ codex plugin add bounded-model@hsn-skills
 ```
 
 安装后，在需要的项目中通过表中的技能名调用。也可以在项目的 `AGENTS.md` 指定相应技能。
+
+## 一键生成与总览
+
+在仓库根目录运行。将 `catalog` 换成项目名，第二个位置参数是目标父目录，默认当前目录。
+
+```bash
+just workflow
+just ddd build catalog --verify --graph
+just overview --root catalog
+```
+
+也可以直接用 CLI。下面给出同一流程的命令，先在本仓库根目录设置当前终端的 PATH。
+
+```bash
+export PATH="$PWD/plugins/bounded-model/skills/bounded-model-review/scripts:$PATH"
+bounded-model workflow
+bounded-model init catalog --dry-run
+bounded-model init catalog --verify --graph
+bounded-model overview --root catalog --graph catalog/target/architecture.html
+```
+
+`init` 使用随插件分发的 Semanta Layerforge Java DDD 模板快照，复用 `just ddd build` 的命名和目录约定。只需 Python 3.9+ 即可生成。项目名以小写字母开头，后续仅用小写字母和数字，不能用 Java 保留字。默认 `com.semanta.cloud:catalog:1.0.0`，可传 `--group-id` 和 `--project-version`。已有工程只补缺失文件，先用 `--dry-run` 核对计划。
+
+生成四层和独立 RPC 的 9 个 POM、包目录和项目 README。Interfaces 对 Infrastructure 和 RPC Server 使用 runtime 装配。无父级平台策略时附带 `.bounded-model.yaml`。`--verify` 先检查架构，再用 Maven 和 JDK 21 构建可信工程，已有依赖缓存时可加 `--offline`。默认不启动服务，空骨架没有业务代码。`init --graph` 默认输出到新项目的 `target/architecture.html`。
+
+`overview` 默认只读，扫描单个服务并包含基线问题。要看方法调用，加 `--deep` 和可选的 `--maven-classpath`。显式指定的 HTML 路径相对当前命令的工作目录。
 
 ## 静态检查
 

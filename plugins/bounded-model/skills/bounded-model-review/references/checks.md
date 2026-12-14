@@ -2,6 +2,10 @@
 
 从审查 Skill 目录调用 `scripts/bounded-model`，用 `--root` 指定服务根目录，默认使用当前目录。将脚本目录加入 PATH 后可直接运行 `bounded-model`。需要 Python 3.9+。检查 Java 时，PATH 下的 `javac` 与 `java` 应来自同一套 JDK 17+，且支持项目语法。
 
+## 项目总览
+
+`scripts/bounded-model overview --root /path/to/service` 对单个服务全量检查，显示生产 Java、POM、分层模块、模块间直接依赖、候选入口和各规则诊断数。包含已入基线的问题，不写基线。指定 `--graph target/architecture.html` 可出图，路径相对运行命令的目录。只有 `--deep` 才解析调用，`--format json` 提供 `overview` 汇总和原始结果。退出码沿用检查命令。无输入或检测到独立子仓库时返回 2，请选择具体服务。用 `check` 执行局部检查。
+
 ## 选择范围
 
 ```bash
